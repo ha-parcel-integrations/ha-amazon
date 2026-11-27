@@ -65,6 +65,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: AmazonConfigEntry) -> bo
     entry.runtime_data = AmazonData(
         client=client, coordinator=coordinator, session=session
     )
+    if coordinator.live is not None:
+        entry.async_on_unload(coordinator.live.async_stop)
 
     try:
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

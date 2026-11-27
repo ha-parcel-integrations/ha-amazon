@@ -12,7 +12,7 @@ import html
 import json
 import re
 from dataclasses import dataclass, field
-from datetime import date, datetime, time, timedelta, tzinfo
+from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
@@ -159,6 +159,11 @@ _STATE_DROP = {"heremapsapikey", "maptracking"}
 _STOPS_RE = re.compile(r"(\d+)\s" + STOPS_AWAY, re.IGNORECASE)
 # "You're the next stop": no stops left before this parcel.
 _NEXT_STOP_RE = re.compile(NEXT_STOP + r"[.!]?", re.IGNORECASE)
+# The live map asks for the driver's position with this token, which every
+# load of the tracking page renews.
+_LIVE_TOKEN_RE = re.compile(r"window\.csrfToken\s*=\s*['\"]([^'\"]+)['\"]")
+LIVE_LOCATION_PATH = "/progress-tracker/package/actions/map-tracking-deans-proxy"
+_LIVE_TOKEN_REJECTED = "INVALID_TOKEN"
 
 
 @dataclass(frozen=True)
@@ -216,6 +221,26 @@ class TrackInfo:
     delivery_photo_url: str | None = None
     zone: tzinfo | None = None
     stops_away: int | None = None
+    live_token: str | None = None
+
+
+@dataclass(frozen=True)
+class DriverPosition:
+    """Where Amazon's driver was, as the live map shows it."""
+
+    latitude: float
+    longitude: float
+    accuracy: float | None
+    located_at: datetime | None
+
+
+@dataclass(frozen=True)
+class LiveReading:
+    """One answer of the live map: the stop's state and the driver's position."""
+
+    state: str | None
+    stops_remaining: int | None
+    position: DriverPosition | None
 
 
 def _drop_private(state: dict[str, Any]) -> dict[str, Any]:
@@ -924,6 +949,68 @@ def parse_track_page(page: str, today: date, zone: tzinfo | None) -> TrackInfo:
         state=state,
         delivery_photo_url=parse_delivery_photo(page),
         stops_away=_stops_away(full_state),
+        live_token=parse_live_token(page),
+    )
+
+
+def parse_live_token(page: str) -> str | None:
+    """Return the token the live map's position request carries, if any."""
+    match = _LIVE_TOKEN_RE.search(page)
+    return match.group(1) if match else None
+
+
+def live_token_rejected(payload: Any) -> bool:
+    """Whether the live map refused the token (it answers 200 either way)."""
+    return isinstance(payload, dict) and payload.get("responseCode") == (
+        _LIVE_TOKEN_REJECTED
+    )
+
+
+def _number(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    return float(value)
+
+
+def parse_live_location(payload: Any) -> LiveReading | None:
+    """Read the live map's answer; ``None`` when Amazon reports a failure.
+
+    The delivery address's coordinates sit beside the driver's and are never
+    read.
+    """
+    if not isinstance(payload, dict) or payload.get("success") is not True:
+        return None
+    details = payload.get("packageLocationDetails")
+    if not isinstance(details, dict):
+        return None
+    transporter = details.get("transporterDetails")
+    geo = transporter.get("geoLocation") if isinstance(transporter, dict) else None
+    position = None
+    if isinstance(geo, dict):
+        latitude = _number(geo.get("latitude"))
+        longitude = _number(geo.get("longitude"))
+        located = _number(geo.get("locationTime"))
+        if latitude is not None and longitude is not None:
+            position = DriverPosition(
+                latitude=latitude,
+                longitude=longitude,
+                accuracy=_number(geo.get("accuracy")),
+                located_at=datetime.fromtimestamp(located, UTC)
+                if located is not None
+                else None,
+            )
+    # A string on the wire ("5"), and null once the driver is at the door.
+    stops = details.get("stopsRemaining")
+    stops_remaining = (
+        int(stops)
+        if isinstance(stops, int | str) and str(stops).strip().isdigit()
+        else None
+    )
+    state = details.get("trackingObjectState")
+    return LiveReading(
+        state=state if isinstance(state, str) else None,
+        stops_remaining=stops_remaining,
+        position=position,
     )
 
 

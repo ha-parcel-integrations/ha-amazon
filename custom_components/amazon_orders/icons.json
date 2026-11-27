@@ -10,6 +10,11 @@
         "default": "mdi:truck-delivery-outline"
       }
     },
+    "device_tracker": {
+      "driver": {
+        "default": "mdi:truck-fast"
+      }
+    },
     "image": {
       "delivery_photo": {
         "default": "mdi:camera"

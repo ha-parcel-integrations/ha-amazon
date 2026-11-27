@@ -11,6 +11,7 @@ from custom_components.amazon_orders.account.client import AmazonClient
 from custom_components.amazon_orders.account.errors import (
     AmazonApiError,
     AmazonAuthError,
+    AmazonLiveRefusedError,
 )
 from custom_components.amazon_orders.account.pages import business_cards_found
 from custom_components.amazon_orders.account.parcels import normalize_parcel
@@ -22,14 +23,18 @@ from ..payloads import (
     COUNTRY,
     DELIVERED_CODE,
     DELIVERED_EVENTS,
+    DRIVER_LAT,
     FAKE_PHOTO_URL,
     FEEDBACK_PATH,
+    LIVE_TOKEN,
+    LIVE_TOKEN_REFUSED,
     ORDER_ID,
     business_card,
     business_history,
     business_order_path,
     business_shell,
     business_tracker_path,
+    live_answer,
     orders_page,
     pop_page,
     progress_tracker_path,
@@ -120,6 +125,147 @@ def _gets(session: FakeSession) -> list[str]:
 # ---------------------------------------------------------------------------
 # a normal poll
 # ---------------------------------------------------------------------------
+
+
+LIVE = "/progress-tracker/package/actions/map-tracking-deans-proxy"
+
+
+async def _live_client(*answers) -> tuple[AmazonClient, FakeSession]:
+    """A client whose last poll read an out-for-delivery parcel's live token."""
+    session = _session(_active_tile("SHIPactive1"))
+    _shipment(
+        session,
+        "SHIPactive1",
+        milestone="OUT_FOR_DELIVERY",
+        tracking_id=ACTIVE_CODE,
+        live_token=LIVE_TOKEN,
+    )
+    client = _client(session)
+    await client.async_get_parcels()
+    if answers:
+        session.add("POST", LIVE, *answers)
+    return client, session
+
+
+def _live_posts(session: FakeSession) -> list[dict]:
+    return [kw["data"] for method, url, kw in session.calls if LIVE in url]
+
+
+async def test_the_live_map_is_asked_with_the_token_of_the_last_poll():
+    client, session = await _live_client(FakeResponse(200, live_answer()))
+
+    reading = await client.async_live_location(ACTIVE_CODE)
+
+    assert reading.position.latitude == DRIVER_LAT
+    assert _live_posts(session) == [
+        {"trackingId": ACTIVE_CODE, "csrfToken": LIVE_TOKEN}
+    ]
+
+
+async def test_the_live_token_stays_with_the_client_not_the_record():
+    session = _session(_active_tile("SHIPactive1"))
+    _shipment(session, "SHIPactive1", tracking_id=ACTIVE_CODE, live_token=LIVE_TOKEN)
+
+    [record] = await _client(session).async_get_parcels()
+
+    assert LIVE_TOKEN not in json.dumps(record, default=str)
+
+
+async def test_a_parcel_without_a_live_token_is_not_asked_for():
+    client, session = await _live_client()
+
+    assert await client.async_live_location("SOMEOTHERCODE") is None
+    assert _live_posts(session) == []
+
+
+async def test_a_refused_live_token_is_renewed_from_the_tracking_page():
+    client, session = await _live_client(
+        FakeResponse(200, LIVE_TOKEN_REFUSED), FakeResponse(200, live_answer())
+    )
+    fresh = "FRESHLIVETOKEN" + "1" * 46
+    session.add(
+        "GET",
+        "shipmentId=SHIPactive1",
+        FakeResponse(200, track_page(tracking_id=ACTIVE_CODE, live_token=fresh)),
+    )
+
+    reading = await client.async_live_location(ACTIVE_CODE)
+
+    assert reading is not None
+    assert [post["csrfToken"] for post in _live_posts(session)] == [LIVE_TOKEN, fresh]
+
+
+async def test_a_tracking_page_without_a_new_token_ends_the_attempt():
+    client, session = await _live_client(FakeResponse(200, LIVE_TOKEN_REFUSED))
+    session.add(
+        "GET", "shipmentId=SHIPactive1", FakeResponse(200, track_page(tracking_id=None))
+    )
+
+    with pytest.raises(AmazonLiveRefusedError):
+        await client.async_live_location(ACTIVE_CODE)
+    assert len(_live_posts(session)) == 1
+
+
+async def test_a_fresh_token_refused_again_warns_once_and_raises(caplog):
+    client, session = await _live_client(
+        FakeResponse(200, LIVE_TOKEN_REFUSED), FakeResponse(200, LIVE_TOKEN_REFUSED)
+    )
+    fresh = "FRESHLIVETOKEN" + "1" * 46
+    session.add(
+        "GET",
+        "shipmentId=SHIPactive1",
+        FakeResponse(200, track_page(tracking_id=ACTIVE_CODE, live_token=fresh)),
+    )
+
+    with pytest.raises(AmazonLiveRefusedError):
+        await client.async_live_location(ACTIVE_CODE)
+
+    assert len(_live_posts(session)) == 2
+    assert "refused a token fresh from the tracking page" in caplog.text
+
+
+@pytest.mark.parametrize("status", [401, 403])
+async def test_a_refused_live_session_raises_without_a_reauth(status):
+    client, _ = await _live_client(FakeResponse(status, ""))
+
+    with pytest.raises(AmazonLiveRefusedError) as err:
+        await client.async_live_location(ACTIVE_CODE)
+
+    assert err.value.status_code == status
+    # Never a reauth: the account's own poll decides that.
+    assert not isinstance(err.value, AmazonAuthError)
+
+
+@pytest.mark.parametrize("status", [429, 500])
+async def test_a_refused_live_request_raises_with_its_status(status):
+    client, _ = await _live_client(FakeResponse(status, ""))
+
+    with pytest.raises(AmazonApiError) as err:
+        await client.async_live_location(ACTIVE_CODE)
+
+    assert err.value.status_code == status
+    # Never a reauth: the account's own poll decides that.
+    assert not isinstance(err.value, AmazonAuthError)
+
+
+async def test_a_live_answer_that_is_not_json_raises():
+    client, _ = await _live_client(FakeResponse(200, ValueError("html")))
+
+    with pytest.raises(AmazonLiveRefusedError):
+        await client.async_live_location(ACTIVE_CODE)
+
+
+async def test_the_live_token_is_forgotten_with_its_shipment():
+    client, session = await _live_client()
+    session.add(
+        "GET",
+        "your-orders/orders",
+        FakeResponse(body=orders_page(_delivered_tile("D1"))),
+    )
+    _shipment(session, "D1", tracking_id=DELIVERED_CODE)
+    await client.async_get_parcels()
+
+    assert await client.async_live_location(ACTIVE_CODE) is None
 
 
 async def test_poll_authenticates_then_reads_orders_pop_and_track():

@@ -74,6 +74,15 @@
             "data_description": {
               "hand_off": "I pacchi dei corrieri senza integrazione configurata restano qui."
             }
+          },
+          "live_tracking": {
+            "name": "Tracciamento del corriere in tempo reale",
+            "data": {
+              "live_tracking": "Segui il corriere Amazon sulla mappa"
+            },
+            "data_description": {
+              "live_tracking": "Mentre la flotta di Amazon consegna uno dei tuoi pacchi, la posizione del corriere viene richiesta ogni minuto. Ogni richiesta è una richiesta in più sul tuo account Amazon."
+            }
           }
         }
       }
@@ -104,6 +113,11 @@
     "calendar": {
       "deliveries": {
         "name": "Consegne"
+      }
+    },
+    "device_tracker": {
+      "driver": {
+        "name": "Corriere {barcode}"
       }
     },
     "image": {

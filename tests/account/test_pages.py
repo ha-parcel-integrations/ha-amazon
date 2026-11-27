@@ -14,11 +14,13 @@ from custom_components.amazon_orders.account.pages import (
     business_cards_found,
     business_history_failed,
     is_track_page_path,
+    live_token_rejected,
     looks_signed_out,
     page_timezone,
     parse_business_cards,
     parse_business_shell,
     parse_delivery_photo,
+    parse_live_location,
     parse_order_tiles,
     parse_track_link,
 )
@@ -38,16 +40,22 @@ from ..payloads import (
     COUNTRY,
     DELIVERED_EVENTS,
     DELIVERED_SHIPMENT,
+    DRIVER_LAT,
+    DRIVER_LON,
     FAKE_MAP_TRACKING,
     FAKE_MAPS_KEY,
     FAKE_PHOTO_URL,
     FEEDBACK_PATH,
+    HOME_LAT,
+    LIVE_TOKEN,
+    LIVE_TOKEN_REFUSED,
     ORDER_ID,
     business_card,
     business_history,
     business_order_path,
     business_shell,
     business_tracker_path,
+    live_answer,
     orders_page,
     pop_page,
     progress_tracker_path,
@@ -1723,3 +1731,82 @@ def test_an_item_link_is_not_an_unshipped_line_s_once_its_order_shipped():
     bare = "/-/en/gp/your-account/ship-track?itemId=item0002&orderId=" + ORDER_ID
     assert parse_track_link(_multi_shipment_pop(bare), "", order_shipped=True) is None
     assert parse_track_link(_multi_shipment_pop(bare), "SHIPfirst01", True) == bare
+
+
+# ---------------------------------------------------------------------------
+# live map
+# ---------------------------------------------------------------------------
+
+
+def test_the_live_map_token_is_read_from_the_tracking_page():
+    assert parse_track_page(track_page(live_token=LIVE_TOKEN), TODAY).live_token == (
+        LIVE_TOKEN
+    )
+    assert parse_track_page(track_page(), TODAY).live_token is None
+
+
+def test_the_live_map_gives_the_driver_s_position_and_stops():
+    reading = parse_live_location(live_answer())
+
+    assert reading.state == "PICKED_UP"
+    assert reading.stops_remaining == 5
+    assert reading.position.latitude == DRIVER_LAT
+    assert reading.position.longitude == DRIVER_LON
+    assert reading.position.accuracy == 4.7
+    assert reading.position.located_at == datetime(
+        2026, 9, 21, 14, 13, 20, tzinfo=timezone.utc
+    )
+    # The delivery address sits in the same answer and is never read.
+    assert str(HOME_LAT) not in str(reading)
+
+
+def test_the_driver_at_the_door_has_no_stop_count():
+    reading = parse_live_location(live_answer(state="YOU_ARE_NEXT", stops=None))
+    assert reading.state == "YOU_ARE_NEXT"
+    assert reading.stops_remaining is None
+
+
+def test_a_delivered_parcel_has_no_driver_position():
+    reading = parse_live_location(
+        live_answer(state="DELIVERED", stops=None, position=False)
+    )
+    assert reading.state == "DELIVERED"
+    assert reading.position is None
+
+
+def test_a_position_without_a_timestamp_is_still_a_position():
+    reading = parse_live_location(live_answer(located_at=None))
+    assert reading.position.located_at is None
+
+
+@pytest.mark.parametrize("stops", ["", "a few", True])
+def test_an_unreadable_stop_count_is_left_out(stops):
+    assert parse_live_location(live_answer(stops=stops)).stops_remaining is None
+
+
+def test_a_coordinate_that_is_not_a_number_drops_the_position():
+    answer = live_answer()
+    geo = answer["packageLocationDetails"]["transporterDetails"]["geoLocation"]
+    geo["latitude"] = True
+    assert parse_live_location(answer).position is None
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        LIVE_TOKEN_REFUSED,
+        None,
+        [],
+        {"success": True},
+        {"success": True, "packageLocationDetails": {"stopsRemaining": "2"}},
+    ],
+)
+def test_a_failed_or_odd_answer_gives_no_reading(payload):
+    reading = parse_live_location(payload)
+    assert reading is None or reading.position is None
+
+
+def test_a_refused_token_is_told_apart():
+    assert live_token_rejected(LIVE_TOKEN_REFUSED)
+    assert not live_token_rejected(live_answer())
+    assert not live_token_rejected("INVALID_TOKEN")

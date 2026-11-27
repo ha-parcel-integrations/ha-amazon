@@ -74,6 +74,15 @@
             "data_description": {
               "hand_off": "Fanann beartáin ó iompróirí gan comhtháthú socraithe anseo."
             }
+          },
+          "live_tracking": {
+            "name": "Rianú beo ar an tiománaí",
+            "data": {
+              "live_tracking": "Lean tiománaí Amazon ar an léarscáil"
+            },
+            "data_description": {
+              "live_tracking": "Fad is atá cabhlach Amazon féin ag seachadadh ceann de do bheartáin, iarrtar suíomh an tiománaí gach nóiméad. Iarratas breise ar do chuntas Amazon is ea gach seiceáil."
+            }
           }
         }
       }
@@ -104,6 +113,11 @@
     "calendar": {
       "deliveries": {
         "name": "Seachadtaí"
+      }
+    },
+    "device_tracker": {
+      "driver": {
+        "name": "Tiománaí {barcode}"
       }
     },
     "image": {

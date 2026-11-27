@@ -21,6 +21,7 @@ from custom_components.amazon_orders.const import (
     CONF_HAND_OFF,
     CONF_INCLUDE_HISTORY,
     CONF_LANDING_URL,
+    CONF_LIVE_TRACKING,
     CONF_REFRESH_TOKEN,
     DOMAIN,
 )
@@ -351,6 +352,7 @@ async def test_options_flow_saves_and_reloads(hass):
                 },
                 "history": {CONF_INCLUDE_HISTORY: True},
                 "hand_off": {CONF_HAND_OFF: False},
+                "live_tracking": {CONF_LIVE_TRACKING: True},
             },
         )
 
@@ -360,6 +362,7 @@ async def test_options_flow_saves_and_reloads(hass):
         CONF_DELIVERED_FILTER_AMOUNT: 5,
         CONF_INCLUDE_HISTORY: True,
         CONF_HAND_OFF: False,
+        CONF_LIVE_TRACKING: True,
     }
     # A changed setting only takes effect on reload, which OptionsFlowWithReload
     # schedules once the new options are saved.

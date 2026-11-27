@@ -74,6 +74,15 @@
             "data_description": {
               "hand_off": "Paket från fraktbolag utan inställd integration blir kvar här."
             }
+          },
+          "live_tracking": {
+            "name": "Följ budet live",
+            "data": {
+              "live_tracking": "Följ Amazons bud på kartan"
+            },
+            "data_description": {
+              "live_tracking": "Medan Amazons egen flotta levererar ett av dina paket hämtas budets position varje minut. Varje kontroll är ytterligare en förfrågan på ditt Amazon-konto."
+            }
           }
         }
       }
@@ -104,6 +113,11 @@
     "calendar": {
       "deliveries": {
         "name": "Leveranser"
+      }
+    },
+    "device_tracker": {
+      "driver": {
+        "name": "Bud {barcode}"
       }
     },
     "image": {

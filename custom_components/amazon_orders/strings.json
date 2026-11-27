@@ -74,6 +74,15 @@
             "data_description": {
               "hand_off": "Parcels from carriers without an integration set up stay here."
             }
+          },
+          "live_tracking": {
+            "name": "Live driver tracking",
+            "data": {
+              "live_tracking": "Follow the Amazon driver on the map"
+            },
+            "data_description": {
+              "live_tracking": "While Amazon's own fleet is delivering one of your parcels, ask for the driver's position every minute. Each check is one more request on your Amazon account."
+            }
           }
         }
       }
@@ -104,6 +113,11 @@
     "calendar": {
       "deliveries": {
         "name": "Deliveries"
+      }
+    },
+    "device_tracker": {
+      "driver": {
+        "name": "Driver {barcode}"
       }
     },
     "image": {

@@ -66,6 +66,12 @@ async def async_get_config_entry_diagnostics(
             ),
             "suspended": coordinator.update_interval is None,
         },
+        # Never the position: diagnostics get pasted into public issues.
+        "live_tracking": {
+            "enabled": coordinator.live is not None,
+            "following": len(coordinator.live.barcodes) if coordinator.live else 0,
+            "located": coordinator.live.located if coordinator.live else 0,
+        },
         "incoming": async_redact_data(coordinator.data or [], TO_REDACT),
         "delivered": async_redact_data(coordinator.delivered or [], TO_REDACT),
     }

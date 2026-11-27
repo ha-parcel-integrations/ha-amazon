@@ -74,6 +74,15 @@
             "data_description": {
               "hand_off": "Przesyłki przewoźników bez skonfigurowanej integracji zostają tutaj."
             }
+          },
+          "live_tracking": {
+            "name": "Śledzenie kuriera na żywo",
+            "data": {
+              "live_tracking": "Śledź kuriera Amazon na mapie"
+            },
+            "data_description": {
+              "live_tracking": "Gdy własna flota Amazon doręcza jedną z Twoich przesyłek, pozycja kuriera jest pobierana co minutę. Każde sprawdzenie to jedno dodatkowe zapytanie na Twoim koncie Amazon."
+            }
           }
         }
       }
@@ -104,6 +113,11 @@
     "calendar": {
       "deliveries": {
         "name": "Dostawy"
+      }
+    },
+    "device_tracker": {
+      "driver": {
+        "name": "Kurier {barcode}"
       }
     },
     "image": {

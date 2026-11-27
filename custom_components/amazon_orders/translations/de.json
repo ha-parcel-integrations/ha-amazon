@@ -74,6 +74,15 @@
             "data_description": {
               "hand_off": "Pakete von Paketdiensten ohne eingerichtete Integration bleiben hier."
             }
+          },
+          "live_tracking": {
+            "name": "Live-Verfolgung des Zustellers",
+            "data": {
+              "live_tracking": "Den Amazon-Zusteller auf der Karte verfolgen"
+            },
+            "data_description": {
+              "live_tracking": "Solange Amazons eigene Zustellflotte eines Ihrer Pakete ausliefert, wird jede Minute die Position des Zustellers abgefragt. Jede Abfrage ist eine weitere Anfrage an Ihr Amazon-Konto."
+            }
           }
         }
       }
@@ -104,6 +113,11 @@
     "calendar": {
       "deliveries": {
         "name": "Zustellungen"
+      }
+    },
+    "device_tracker": {
+      "driver": {
+        "name": "Zusteller {barcode}"
       }
     },
     "image": {
