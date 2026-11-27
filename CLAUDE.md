@@ -85,8 +85,10 @@ the structured state a response carries over anything meant for display.
   stayed encrypted.
 - **`raw.stops_away` comes from the live map's callout** (`mapTracking.calloutMessage`,
   confirmed on amazon.de by #24's reporter, 2026-11-09): text only, so it is
-  parsed from "N Stopps entfernt" or "N stops away" (the English wording is
-  reported by a browser-based Amazon tracker, not yet by our own users). The
+  parsed from "N Stopps entfernt", "N stops away" (the English wording is
+  reported by a browser-based Amazon tracker, not yet by our own users) or
+  amazon.fr's "N livraisons avant la vôtre." (confirmed 2026-11-27; the
+  singular is plausible), a trailing full stop allowed. The
   callout naming the parcel as the next stop reads as 0: "Du bist der nächste
   Halt" is confirmed on amazon.de (2026-11-23), the "Sie" and English forms are
   plausible. Other wording warns once, masked. The rest of

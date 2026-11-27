@@ -350,6 +350,8 @@ def test_embedded_state_drops_the_third_party_map_key():
         (" 12  Stopps entfernt ", 12),
         ("5 stops away", 5),
         ("1 stop away", 1),
+        ("5 livraisons avant la vôtre.", 5),
+        ("1 livraison avant la vôtre.", 1),
         ("Du bist der nächste Halt", 0),
         (" du bist der  nächste Halt. ", 0),
         ("Sie sind der nächste Halt", 0),

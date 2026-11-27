@@ -155,8 +155,9 @@ _BUSINESS_FILTERS = {
 # the delivery address's coordinates: attributes and events would publish them.
 # Compared in lower case: amazon.com writes "hereMapsAPIKey" (#32).
 _STATE_DROP = {"heremapsapikey", "maptracking"}
-# The live map's callout, seen on amazon.de only, in German and in English.
-_STOPS_RE = re.compile(r"(\d+)\s" + STOPS_AWAY, re.IGNORECASE)
+# The live map's callout, seen on amazon.de (German, English) and amazon.fr.
+# amazon.fr ends its callout with a full stop.
+_STOPS_RE = re.compile(r"(\d+)\s" + STOPS_AWAY + r"[.!]?", re.IGNORECASE)
 # "You're the next stop": no stops left before this parcel.
 _NEXT_STOP_RE = re.compile(NEXT_STOP + r"[.!]?", re.IGNORECASE)
 # The live map asks for the driver's position with this token, which every

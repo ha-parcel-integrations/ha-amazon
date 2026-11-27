@@ -257,7 +257,7 @@ Things to know:
 
 - **It is as fresh as the last poll.** Out-for-delivery parcels are polled every 15 minutes, so a driver can pass a few stops in between. With [live driver tracking](#live-driver-tracking) on, the driver's tracker has a fresher count (`stops_remaining`, every minute), so the two can differ for a while.
 - **A change in the count fires no event**, only the sensor updates.
-- **Only the German and English wording is read so far** ("8 Stopps entfernt", "Du bist der nächste Halt", "8 stops away", amazon.de). Other wording is logged once as a warning, so it can be added.
+- **Only the German, English and French wording is read so far** ("8 Stopps entfernt", "Du bist der nächste Halt", "8 stops away" on amazon.de, "5 livraisons avant la vôtre." on amazon.fr). Other wording is logged once as a warning, so it can be added.
 
 ## Live driver tracking
 

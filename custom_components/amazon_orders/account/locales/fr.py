@@ -57,6 +57,8 @@ LOCALE = Locale(
     delivery_by=("Livraison par", "Expédié avec"),
     tracking_id_labels=("Numéro de suivi",),
     unnamed_carrier_headers=("informations sur la livraison",),
+    # "5 livraisons avant la vôtre." (amazon.fr); the singular is plausible.
+    stops_away=("livraisons avant la vôtre", "livraison avant la vôtre"),
     events={
         "le colis a quitté les locaux de l'expéditeur": ParcelStatus.IN_TRANSIT,
         "le colis est arrivé à l'agence de livraison finale": ParcelStatus.IN_TRANSIT,
