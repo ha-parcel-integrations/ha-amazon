@@ -80,6 +80,8 @@ _CARRIER_NAMES = {
     # Not an Amazon code: guessed from the tracking id (pages._guess_carrier).
     "la_poste": "La Poste",
     "bpost": "bpost",
+    # amazon.com (#66).
+    "usps": "USPS",
 }
 
 # Status texts we have already warned about, so each unmapped one is logged
