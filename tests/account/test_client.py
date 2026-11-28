@@ -1353,3 +1353,82 @@ async def test_a_remembered_tracking_page_of_another_shipment_is_not_used():
     assert record["track_path"] is None
     assert record["barcode_source"] == "shipment_key"
     assert not any("SHIPfirst01" in url for url in _gets(session))
+
+
+def _unshipped_with_item_link(session: FakeSession) -> str:
+    """Script an undispatched line whose link names only the item (#65)."""
+    bare = (
+        "/-/en/gp/your-account/ship-track?itemId=item0002&ref=ppx_test&orderId="
+        + ORDER_ID
+    )
+    session.add(
+        "GET", "lineItemId=lineitem0002&shipmentId=&", FakeResponse(200, pop_page(bare))
+    )
+    session.add(
+        "GET",
+        "itemId=item0002",
+        FakeResponse(200, track_page(milestone="SHIPPED", tracking_id=ACTIVE_CODE)),
+    )
+    return bare
+
+
+async def test_an_unshipped_line_never_takes_a_shipped_sibling_s_item_page():
+    # #65: amazon.com; the item's page shows the shipped package's tracking id.
+    session = _session(
+        _delivered_tile("SHIPfirst01", days_ago=0),
+        tile(
+            "",
+            "Arriving December 2 - December 4",
+            None,
+            placed=_placed(2),
+            line_item="lineitem0002",
+            title="Second item",
+        ),
+    )
+    _shipment(session, "SHIPfirst01", tracked=False)
+    _unshipped_with_item_link(session)
+    records = await _client(session).async_get_parcels()
+    unshipped = next(r for r in records if r["shipment_id"].endswith("lineitem0002"))
+    assert unshipped["track_path"] is None
+    assert unshipped["tracking_id"] is None
+    assert not any("itemId=item0002" in url for url in _gets(session))
+
+
+async def test_an_unshipped_order_still_follows_its_item_page():
+    session = _session(
+        tile(
+            "",
+            "Arriving December 2 - December 4",
+            None,
+            placed=_placed(2),
+            line_item="lineitem0002",
+            title="Second item",
+        ),
+    )
+    bare = _unshipped_with_item_link(session)
+    (record,) = await _client(session).async_get_parcels()
+    assert record["track_path"] == bare
+
+
+async def test_a_remembered_item_page_is_dropped_once_a_sibling_ships():
+    session = _session(
+        _delivered_tile("SHIPfirst01", days_ago=0),
+        tile(
+            "",
+            "Arriving December 2 - December 4",
+            None,
+            placed=_placed(2),
+            line_item="lineitem0002",
+            title="Second item",
+        ),
+    )
+    _shipment(session, "SHIPfirst01", tracked=False)
+    session.add(
+        "GET", "lineItemId=lineitem0002&shipmentId=&", FakeResponse(200, pop_page())
+    )
+    client = _client(session)
+    bare = "/-/en/gp/your-account/ship-track?itemId=item0002&orderId=" + ORDER_ID
+    client.restore_track_paths([[ORDER_ID, f"{ORDER_ID}-lineitem0002", "1", bare]])
+    records = await client.async_get_parcels()
+    unshipped = next(r for r in records if r["shipment_id"].endswith("lineitem0002"))
+    assert unshipped["track_path"] is None

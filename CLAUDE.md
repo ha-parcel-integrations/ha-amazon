@@ -125,10 +125,14 @@ the structured state a response carries over anything meant for display.
   An order line's page of an order with several shipments links each one's
   tracking page (#61, amazon.com): the link whose `shipmentId` is the line's
   own wins, a link naming no shipment is taken only when none does, and a
-  line not yet dispatched never takes a link naming a shipment. Taking the
+  line not yet dispatched never takes a link naming a shipment. Nor, once
+  another line of its order has shipped, a link naming only the item
+  (`itemId`, no `shipmentId`, #65, amazon.com): Amazon's page for it shows the
+  shipped package's tracking id. An order with no shipped line still follows
+  that link. Taking the
   first link gave every line of the order the first shipment's tracking id,
   which the merge above then folded into one parcel. A remembered tracking
-  page that names another shipment is ignored the same way, since paths
+  page that fails either rule is ignored the same way, since paths
   stored before the fix may be wrong.
   A delivered line's page may link no tracking page (amazon.de), so the client
   remembers each shipment's tracking page from its in-flight reads (keyed on

@@ -1716,3 +1716,10 @@ def test_a_link_naming_no_shipment_is_taken_only_without_a_match():
     assert parse_track_link(_multi_shipment_pop(bare, own), "SHIPfirst01") == own
     assert parse_track_link(_multi_shipment_pop(bare), "SHIPfirst01") == bare
     assert parse_track_link(_multi_shipment_pop(bare), "") == bare
+
+
+def test_an_item_link_is_not_an_unshipped_line_s_once_its_order_shipped():
+    # #65: amazon.com; the item's page shows the shipped package instead.
+    bare = "/-/en/gp/your-account/ship-track?itemId=item0002&orderId=" + ORDER_ID
+    assert parse_track_link(_multi_shipment_pop(bare), "", order_shipped=True) is None
+    assert parse_track_link(_multi_shipment_pop(bare), "SHIPfirst01", True) == bare

@@ -345,7 +345,7 @@ class AmazonClient:
         )
 
     async def _read_shipment(
-        self, tiles: list[OrderTile], today: date
+        self, tiles: list[OrderTile], today: date, order_shipped: bool = False
     ) -> dict[str, Any]:
         """Follow the order line to its tracking page and build the record."""
         lead_path = tiles[0].pop_path
@@ -361,10 +361,14 @@ class AmazonClient:
             shipment_id = tiles[0].shipment_id
             remembered = self._track_paths.get(tiles[0].key)
             # A path remembered before #61 may be another shipment's.
-            if remembered and not belongs_to_shipment(remembered, shipment_id):
+            if remembered and not belongs_to_shipment(
+                remembered, shipment_id, order_shipped
+            ):
                 remembered = None
             track_path = (
-                parse_track_link(await self._fetch_page(lead_path), shipment_id)
+                parse_track_link(
+                    await self._fetch_page(lead_path), shipment_id, order_shipped
+                )
                 or remembered
             )
             if track_path:
@@ -498,6 +502,7 @@ class AmazonClient:
                 k: v for k, v in self._track_paths.items() if k in groups
             }
 
+        shipped_orders = {tile.order_id for tile in tiles if tile.shipment_id}
         cutoff = today - timedelta(days=DELIVERED_LOOKBACK_DAYS)
         work: list[_ShipmentKey] = []
         for key, group in groups.items():
@@ -520,7 +525,9 @@ class AmazonClient:
                     continue
                 loads += 1
             try:
-                record = await self._read_shipment(groups[key], today)
+                record = await self._read_shipment(
+                    groups[key], today, key[0] in shipped_orders
+                )
             except AmazonApiError as err:
                 # One refused page keeps the rest of the poll; a second in a
                 # row is Amazon throttling the account, so the poll backs off.

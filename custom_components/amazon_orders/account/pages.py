@@ -536,7 +536,9 @@ def is_track_page_path(path: str) -> bool:
     return bool(_TRACK_PAGE_PATH_RE.search(urlparse(path).path))
 
 
-def parse_track_link(page: str, shipment_id: str) -> str | None:
+def parse_track_link(
+    page: str, shipment_id: str, order_shipped: bool = False
+) -> str | None:
     """Return the ship-track path of this shipment from an order-line page.
 
     The page of an order with several shipments links each one's tracking
@@ -548,7 +550,10 @@ def parse_track_link(page: str, shipment_id: str) -> str | None:
     return next(
         (p for p in paths if shipment_id and _link_shipment(p) == shipment_id),
         None,
-    ) or next((p for p in paths if belongs_to_shipment(p, shipment_id)), None)
+    ) or next(
+        (p for p in paths if belongs_to_shipment(p, shipment_id, order_shipped)),
+        None,
+    )
 
 
 def _link_shipment(path: str) -> str:
@@ -556,13 +561,19 @@ def _link_shipment(path: str) -> str:
     return (query.get("shipmentid") or [""])[0]
 
 
-def belongs_to_shipment(path: str, shipment_id: str) -> bool:
+def belongs_to_shipment(
+    path: str, shipment_id: str, order_shipped: bool = False
+) -> bool:
     """Whether a tracking link can be this shipment's.
 
     A link naming another shipment never is. A line not yet dispatched has no
-    shipment of its own, so a link naming any shipment is someone else's.
+    shipment of its own, so a link naming any shipment is someone else's, and
+    once another line of its order has shipped, so is a link naming only the
+    item: Amazon's page for it shows that shipment's package (#65).
     """
     linked = _link_shipment(path)
+    if not shipment_id:
+        return not linked and not order_shipped
     return not linked or linked == shipment_id
 
 
