@@ -199,7 +199,11 @@ HAND_OFF_CARRIERS = {
     "colis_prive_belu": ("colis_prive", "Colis Privé", "colis-prive"),
     "dragonfly": ("dragonfly", "Dragonfly", "dragonfly"),
     "bpost": ("bpost", "bpost", "bpost"),
+    "usps": ("usps", "USPS", "usps"),
 }
+# Handed off when the carrier can take a code, but never a Repair issue when it
+# cannot: USPS only takes codes with an API key, which most users won't set up.
+HAND_OFF_WITHOUT_ISSUE = frozenset({"usps"})
 # Account-based integrations that already list the carrier's parcels without a
 # hand-off: with one of them set up, the carrier is not "missing". A bpost
 # account entry shares the bpost domain but has no track_parcel service.

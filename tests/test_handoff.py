@@ -140,6 +140,22 @@ async def test_a_bpost_account_raises_no_issue_and_keeps_the_parcel_here(hass):
     assert _incoming(hass) == "1"
 
 
+async def test_a_usps_parcel_goes_to_usps(hass):
+    usps = _register(hass, "usps", "track_parcel")
+    await _setup(hass, [_record("9400100000000000000001", "USPS")])
+    assert usps == [{"tracking_code": "9400100000000000000001", "contents": CONTENTS}]
+    assert _incoming(hass) == "0"
+
+
+async def test_usps_without_its_service_raises_no_issue(hass):
+    # Only an API Tracking entry takes codes; an inbox-only user is not nagged.
+    MockConfigEntry(domain="usps").add_to_hass(hass)
+    entry, fetch = await _setup(hass, [_record("9400100000000000000001", "USPS")])
+    await _refresh(hass, entry, fetch, [_record("9400100000000000000001", "USPS")])
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id("usps")) is None
+    assert _incoming(hass) == "1"
+
+
 async def test_a_guessed_carrier_is_shown_here_not_handed_off(hass):
     laposte = _register(hass, "laposte", "track_parcel")
     record = _record("6A00000000001", "LA_POSTE")

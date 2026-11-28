@@ -347,7 +347,7 @@ which exposes more (delivery window, pickup point, full history).
   handed off and shows those parcels here again; it untracks nothing.
 - **Mapping is a fixed table** from Amazon `carrier_code` to HA domain
   (`DHL_CONNECT -> dhl`, `COLIS_PRIVE_BELU -> colis_prive`,
-  `DRAGONFLY -> dragonfly`, `BPOST -> bpost`), looked up in lower case
+  `DRAGONFLY -> dragonfly`, `BPOST -> bpost`, `USPS -> usps`, #66), looked up in lower case
   because Amazon's casing of a code varies. `_CARRIER_NAMES` is keyed the
   same way and gives the carrier's own spelling (`bpost`, not the title-case
   fallback `Bpost`), so the aggregator's dedupe matches. DHL goes to `dhl`, never `dhl_nl` (no
@@ -396,6 +396,11 @@ which exposes more (delivery window, pickup point, full history).
   the docs site; not fixable, ignorable. It is deleted when the carrier's
   service appears, or with the last Amazon entry, never when the parcels
   needing it go away (that would re-nag a user who ignored it).
+- **Hand-off without a Repair issue:** `HAND_OFF_WITHOUT_ISSUE` (`usps`,
+  maintainer decision) is handed off when its `track_parcel` exists but never
+  raises the issue: `usps` registers it only with an API Tracking entry (an API
+  key), so an amazon.com user without one, or with Informed Delivery only,
+  would otherwise be nagged.
 - **Covered by an account-based sibling:** `HAND_OFF_COVERED_BY` (`dhl` ->
   `dhl_nl`, `bpost` -> `bpost`) means a set-up `dhl_nl` entry stops the `dhl`
   Repair issue (and clears a raised one). A bpost account shares the `bpost`

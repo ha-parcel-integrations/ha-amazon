@@ -27,6 +27,7 @@ from .const import (
     DOMAIN,
     HAND_OFF_CARRIERS,
     HAND_OFF_COVERED_BY,
+    HAND_OFF_WITHOUT_ISSUE,
     SERVICE_TRACK_PARCEL,
 )
 
@@ -143,6 +144,8 @@ class HandOff:
         ignored it would be nagged again by the next such parcel.
         """
         for domain, name, slug in HAND_OFF_CARRIERS.values():
+            if domain in HAND_OFF_WITHOUT_ISSUE:
+                continue
             if self._hass.services.has_service(
                 domain, SERVICE_TRACK_PARCEL
             ) or self._covered(domain):
