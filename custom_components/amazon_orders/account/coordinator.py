@@ -25,7 +25,9 @@ from homeassistant.util import dt as dt_util
 
 from ..const import (
     CONF_INCLUDE_HISTORY,
+    CONF_LIVE_TRACKING,
     DEFAULT_INCLUDE_HISTORY,
+    DEFAULT_LIVE_TRACKING,
     DOMAIN,
     HOT_INTERVAL_MINUTES,
     HOT_LOOKAHEAD_HOURS,
@@ -40,6 +42,7 @@ from ..contents import ContentsStore, normalize_code
 from ..handoff import HandOff
 from .client import AmazonClient
 from .errors import AmazonApiError, AmazonAuthError
+from .live import LiveTracker
 from .parcels import apply_delivered_filter, normalize_parcel, sort_parcels_by_ts
 
 _LOGGER = logging.getLogger(__name__)
@@ -227,6 +230,11 @@ class AmazonCoordinator(DataUpdateCoordinator[list[dict]]):
         self._cached_device_id: str | None = None
         # Timestamp of the last successful poll (diagnostic sensor).
         self.last_success_time: datetime | None = None
+        self.live: LiveTracker | None = (
+            LiveTracker(hass, entry, client, self.async_request_refresh)
+            if entry.options.get(CONF_LIVE_TRACKING, DEFAULT_LIVE_TRACKING)
+            else None
+        )
 
     def _apply_contents(self, parcel: dict) -> dict:
         """Put the user's own contents text over the carrier's, when there is one."""
@@ -429,6 +437,8 @@ class AmazonCoordinator(DataUpdateCoordinator[list[dict]]):
         self.delivered = apply_delivered_filter(delivered_sorted, self.config_entry)
         normalized_active = sort_parcels_by_ts(active, "planned_from")
         await self._async_sync_photos()
+        if self.live is not None:
+            self.live.async_set_parcels(normalized_active)
 
         # Events and remembered state cover every parcel; the retention option
         # only limits what the delivered sensor shows.

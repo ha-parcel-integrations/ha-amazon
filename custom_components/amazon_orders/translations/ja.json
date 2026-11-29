@@ -74,6 +74,15 @@
             "data_description": {
               "hand_off": "連携が設定されていない配送会社の荷物は、ここに残ります。"
             }
+          },
+          "live_tracking": {
+            "name": "配達員のライブ追跡",
+            "data": {
+              "live_tracking": "Amazonの配達員を地図で追跡する"
+            },
+            "data_description": {
+              "live_tracking": "Amazon自社の配達員が荷物を配達している間、1分ごとに配達員の位置を取得します。取得のたびにAmazonアカウントへのリクエストが1回増えます。"
+            }
           }
         }
       }
@@ -104,6 +113,11 @@
     "calendar": {
       "deliveries": {
         "name": "配達"
+      }
+    },
+    "device_tracker": {
+      "driver": {
+        "name": "配達員 {barcode}"
       }
     },
     "image": {

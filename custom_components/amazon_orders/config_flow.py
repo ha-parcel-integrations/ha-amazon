@@ -38,12 +38,14 @@ from .const import (
     CONF_HAND_OFF,
     CONF_INCLUDE_HISTORY,
     CONF_LANDING_URL,
+    CONF_LIVE_TRACKING,
     CONF_REFRESH_TOKEN,
     COUNTRY_DOMAINS,
     DEFAULT_DELIVERED_FILTER_AMOUNT,
     DEFAULT_DELIVERED_FILTER_TYPE,
     DEFAULT_HAND_OFF,
     DEFAULT_INCLUDE_HISTORY,
+    DEFAULT_LIVE_TRACKING,
     DOMAIN,
 )
 
@@ -216,7 +218,7 @@ class AmazonConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class AmazonOptionsFlowHandler(OptionsFlowWithReload):
-    """Manage delivered retention, history and hand-off in one sectioned form."""
+    """Manage retention, history, hand-off and live tracking in one sectioned form."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -226,6 +228,7 @@ class AmazonOptionsFlowHandler(OptionsFlowWithReload):
             delivered = user_input["delivered"]
             history = user_input["history"]
             hand_off = user_input["hand_off"]
+            live = user_input["live_tracking"]
             # OptionsFlowWithReload reloads once the new options are saved; a
             # reload scheduled here would start before that, on the old ones.
             return self.async_create_entry(
@@ -237,6 +240,7 @@ class AmazonOptionsFlowHandler(OptionsFlowWithReload):
                     ),
                     CONF_INCLUDE_HISTORY: bool(history[CONF_INCLUDE_HISTORY]),
                     CONF_HAND_OFF: bool(hand_off[CONF_HAND_OFF]),
+                    CONF_LIVE_TRACKING: bool(live[CONF_LIVE_TRACKING]),
                 },
             )
 
@@ -300,6 +304,19 @@ class AmazonOptionsFlowHandler(OptionsFlowWithReload):
                         }
                     ),
                     {"collapsed": False},
+                ),
+                vol.Required("live_tracking"): section(
+                    vol.Schema(
+                        {
+                            vol.Required(
+                                CONF_LIVE_TRACKING,
+                                default=current.get(
+                                    CONF_LIVE_TRACKING, DEFAULT_LIVE_TRACKING
+                                ),
+                            ): selector.BooleanSelector(),
+                        }
+                    ),
+                    {"collapsed": True},
                 ),
             }
         )

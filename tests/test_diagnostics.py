@@ -3,6 +3,7 @@
 from datetime import timedelta
 from unittest.mock import MagicMock
 
+from custom_components.amazon_orders.account.pages import parse_live_location
 from custom_components.amazon_orders.account.parcels import normalize_parcel
 from custom_components.amazon_orders.diagnostics import (
     async_get_config_entry_diagnostics,
@@ -10,10 +11,12 @@ from custom_components.amazon_orders.diagnostics import (
 
 from .payloads import (
     ACTIVE_CODE,
+    DRIVER_LAT,
     FAKE_CUSTOMER,
     ORDER_ID,
     active_record,
     delivered_record,
+    live_answer,
 )
 
 REDACTED = "**REDACTED**"
@@ -34,6 +37,7 @@ def _entry(data: list[dict], delivered: list[dict]) -> MagicMock:
     coordinator.delivered = delivered
     coordinator.unresolved = []
     coordinator.delivered_codes = set()
+    coordinator.live = None
     return entry
 
 
@@ -111,3 +115,22 @@ async def test_diagnostics_reports_suspended_polling(hass):
         "update_interval_seconds": None,
         "suspended": True,
     }
+
+
+async def test_diagnostics_say_whether_the_driver_is_followed_never_where(hass):
+    entry = _entry([], [])
+    live = entry.runtime_data.coordinator.live = MagicMock()
+    live.barcodes = [ACTIVE_CODE]
+    live.located = 1
+    live.reading.return_value = parse_live_location(live_answer())
+
+    result = await async_get_config_entry_diagnostics(hass, entry)
+
+    assert result["live_tracking"] == {"enabled": True, "following": 1, "located": 1}
+    assert str(DRIVER_LAT) not in str(result)
+    assert ACTIVE_CODE not in str(result)
+
+
+async def test_diagnostics_without_live_tracking(hass):
+    result = await async_get_config_entry_diagnostics(hass, _entry([], []))
+    assert result["live_tracking"] == {"enabled": False, "following": 0, "located": 0}

@@ -85,14 +85,36 @@ the structured state a response carries over anything meant for display.
   stayed encrypted.
 - **`raw.stops_away` comes from the live map's callout** (`mapTracking.calloutMessage`,
   confirmed on amazon.de by #24's reporter, 2026-11-09): text only, so it is
-  parsed from "N Stopps entfernt" or "N stops away" (the English wording is
-  reported by a browser-based Amazon tracker, not yet by our own users). The
+  parsed from "N Stopps entfernt", "N stops away" (the English wording is
+  reported by a browser-based Amazon tracker, not yet by our own users) or
+  amazon.fr's "N livraisons avant la vôtre." (confirmed 2026-11-27; the
+  singular is plausible), a trailing full stop allowed. The
   callout naming the parcel as the next stop reads as 0: "Du bist der nächste
   Halt" is confirmed on amazon.de (2026-11-23), the "Sie" and English forms are
   plausible. Other wording warns once, masked. The rest of
   `mapTracking` is dropped from `page_state`: it holds the delivery address's
-  coordinates. No event for a count change, no faster polling yet (opt-in only,
-  if ever: every poll loads several pages on the user's account).
+  coordinates. No event for a count change, and the account poll is not made
+  faster for it (every poll loads several pages on the user's account).
+- **Live driver tracking is opt-in** (`CONF_LIVE_TRACKING`, off by default;
+  confirmed on amazon.fr, 2026-11-27). `account/live.py` runs beside the
+  coordinator, not in it: every `LIVE_INTERVAL_SECONDS` it makes one light
+  request per parcel that is `out_for_delivery`, carried by `Amazon` and keyed
+  on a real tracking id, with the cookies of the last poll and a token the
+  tracking page carries. The client keeps that token to itself, like the photo
+  link, and renews it once from the tracking page when refused. One
+  `device_tracker` per followed parcel (`driver_unique_id`), added and removed
+  with the followed set like the photo entities (removal waits for
+  `listing_complete`); all of them go when the option is off. The delivery
+  address's coordinates sit in the same answer and are never read. The
+  driver's are recorded like any tracker's (maintainer decision, so the map
+  can draw the route) but stay out of diagnostics. Delivered on the live map
+  asks the coordinator for a refresh,
+  so the delivered event and photo do not wait for the next poll. 429/503,
+  a refused session (401/403, a sign-in page) and a token refused again right
+  after renewal (warns once) pause it until the next account poll; it never
+  raises reauth, the poll does.
+  Only `PICKED_UP`, `YOU_ARE_NEXT` and `DELIVERED` have been seen; another
+  state warns once.
 - **Auth failure -> reauth once, then polling pauses** (`AmazonAuthError` ->
   `ConfigEntryAuthFailed`). 429 and 503 back off through the coordinator,
   except a single shipment page refused that way (#49): that shipment keeps
@@ -430,7 +452,8 @@ which exposes more (delivery window, pickup point, full history).
 
 ## Options and reloads
 
-One sectioned options form (delivered retention, history, hand-off). The flow is an
+One sectioned options form (delivered retention, history, hand-off, live
+tracking). The flow is an
 `OptionsFlowWithReload` and registers **no** update listener (the two may not be
 combined). Don't call `async_schedule_reload` from the submit instead: that
 reload starts before the new options are saved, so anything built from
@@ -451,10 +474,11 @@ shipment is discovered.
 
 | File | Carrier-specific? |
 |---|---|
-| `account/` (the one source: `auth.py` sign-in, `client.py` request fan-out, `pages.py` response reading, `locales/` Amazon's wording per language, `parcels.py` status map + `normalize_parcel`, `coordinator.py`, `errors.py`) | **yes** |
+| `account/` (the one source: `auth.py` sign-in, `client.py` request fan-out, `pages.py` response reading, `locales/` Amazon's wording per language, `parcels.py` status map + `normalize_parcel`, `coordinator.py`, `live.py` opt-in live map, `errors.py`) | **yes** |
 | `const.py` (domain, URLs, `ParcelStatus`, option keys) | partly (URLs) |
 | `config_flow.py` | partly (country picker and sign-in link) |
 | `sensor.py` / `button.py` / `calendar.py` / `device_trigger.py` | no |
+| `device_tracker.py` (the driver on the live map, only with live tracking on) | yes |
 | `handoff.py` (hand-off to carrier integrations: service calls, remembered codes in a per-entry `Store`, Repair issues; the carrier table is `HAND_OFF_CARRIERS` in `const.py`, the coordinator runs it in `_async_publish` and re-runs it on `EVENT_HOMEASSISTANT_STARTED`) | partly (the table) |
 | `device.py` (shared device-info helper) | no |
 | `diagnostics.py` | partly (`TO_REDACT`) |

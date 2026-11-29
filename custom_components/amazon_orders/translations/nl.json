@@ -74,6 +74,15 @@
             "data_description": {
               "hand_off": "Pakketten van vervoerders zonder ingestelde integratie blijven hier staan."
             }
+          },
+          "live_tracking": {
+            "name": "Bezorger live volgen",
+            "data": {
+              "live_tracking": "De Amazon-bezorger op de kaart volgen"
+            },
+            "data_description": {
+              "live_tracking": "Zolang Amazons eigen bezorgers een van je pakketten bezorgen, wordt elke minuut de positie van de bezorger opgevraagd. Elke opvraging is een extra verzoek op je Amazon-account."
+            }
           }
         }
       }
@@ -104,6 +113,11 @@
     "calendar": {
       "deliveries": {
         "name": "Bezorgingen"
+      }
+    },
+    "device_tracker": {
+      "driver": {
+        "name": "Bezorger {barcode}"
       }
     },
     "image": {

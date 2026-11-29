@@ -74,6 +74,15 @@
             "data_description": {
               "hand_off": "Les colis des transporteurs sans intégration configurée restent ici."
             }
+          },
+          "live_tracking": {
+            "name": "Suivi du livreur en direct",
+            "data": {
+              "live_tracking": "Suivre le livreur Amazon sur la carte"
+            },
+            "data_description": {
+              "live_tracking": "Pendant qu'un livreur d'Amazon apporte un de vos colis, demander sa position toutes les minutes. Chaque demande est une requête de plus sur votre compte Amazon."
+            }
           }
         }
       }
@@ -104,6 +113,11 @@
     "calendar": {
       "deliveries": {
         "name": "Livraisons"
+      }
+    },
+    "device_tracker": {
+      "driver": {
+        "name": "Livreur {barcode}"
       }
     },
     "image": {

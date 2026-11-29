@@ -27,3 +27,7 @@ class AmazonAuthError(AmazonApiError):
     trigger Home Assistant's reauth flow, so an outage never pushes a user
     into a sign-in they cannot complete.
     """
+
+
+class AmazonLiveRefusedError(AmazonApiError):
+    """The live map refused the session or its token; never a reauth on its own."""

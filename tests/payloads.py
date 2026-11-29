@@ -119,6 +119,7 @@ def track_page(
     state: bool = True,
     delivery_photo: str | None = None,
     map_tracking: dict | None = None,
+    live_token: str | None = None,
 ) -> str:
     """A ship-track page. ``events`` are ``(date, time, message, location)``."""
     parts = ["<html><body>"]
@@ -178,8 +179,62 @@ def track_page(
             + json.dumps(payload)
             + "</script>"
         )
+    if live_token:
+        parts.append(f"<script> window.csrfToken = '{live_token}'; </script>")
     parts.append("</body></html>")
     return "".join(parts)
+
+
+LIVE_TOKEN = "FAKELIVETOKEN" + "0" * 47
+# The driver, and the delivery address the client must never read.
+DRIVER_LAT, DRIVER_LON = 52.1001, 5.1002
+HOME_LAT, HOME_LON = 52.2001, 5.2002
+
+
+def live_answer(
+    *,
+    state: str = "PICKED_UP",
+    stops: str | None = "5",
+    position: bool = True,
+    located_at: int | None = 1_790_000_000,
+) -> dict:
+    """The live map's answer to a position request."""
+    return {
+        "packageLocationDetails": {
+            "transporterDetails": {
+                "transporterSessionState": "ACTIVE",
+                "transporterIdentity": None,
+                "geoLocation": {
+                    "accuracy": 4.7,
+                    "altitude": None,
+                    "latitude": DRIVER_LAT,
+                    "locationTime": located_at,
+                    "longitude": DRIVER_LON,
+                    "locationProvider": None,
+                }
+                if position
+                else None,
+            },
+            "destinationAddress": {
+                "geoLocation": {"latitude": HOME_LAT, "longitude": HOME_LON}
+            },
+            "trackingObjectState": state,
+            "stopsRemaining": stops,
+            "trackingObjectId": ACTIVE_CODE,
+            "distanceInMiles": 0,
+            "lastStopsRemainingDecreaseTime": None,
+            "timeRemainingInSec": None,
+        },
+        "responseCode": "SUCCESS",
+        "success": True,
+    }
+
+
+LIVE_TOKEN_REFUSED = {
+    "value": {"stops": 0, "status": "UNKNOWN", "calloutMessage": ""},
+    "responseCode": "INVALID_TOKEN",
+    "success": False,
+}
 
 
 DELIVERED_EVENTS = [

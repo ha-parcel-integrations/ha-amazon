@@ -25,6 +25,7 @@ Built on the [ha-parcel-integrations](https://ha-parcel-integrations.github.io/)
 - [Parcel status reference](#parcel-status-reference)
 - [Delivery photo](#delivery-photo)
 - [Stops away](#stops-away)
+- [Live driver tracking](#live-driver-tracking)
 - [Events](#events)
 - [Examples](#examples)
 - [Debugging](#debugging)
@@ -47,6 +48,7 @@ Built on the [ha-parcel-integrations](https://ha-parcel-integrations.github.io/)
 - Read-only **Deliveries** calendar
 - Amazon's proof-of-delivery photo as an image entity, for parcels Amazon's own fleet delivers (see [Delivery photo](#delivery-photo))
 - How many stops the driver still has before your parcel, while Amazon's own fleet is on its way (see [Stops away](#stops-away))
+- Opt-in: the driver on Home Assistant's map, updated every minute while Amazon's own fleet delivers your parcel (see [Live driver tracking](#live-driver-tracking))
 - Events + device triggers for no-code automations (parcel registered, status changed, delivered)
 - Opt-in per-parcel status history
 - Manual refresh button and a diagnostic last-update sensor
@@ -101,6 +103,7 @@ Open **Configure** on the integration entry:
 | Delivered parcels | Filter by / amount | last 7 days | How long delivered parcels stay visible on the delivered sensor. Shipments delivered more than a week ago are not read from Amazon. |
 | Parcel history | Include status history | off | Adds a `history` attribute per parcel with each status update. |
 | Carrier integrations | Hand off parcels to carrier integrations | on | Passes parcels to the carrier's own integration. See below. |
+| Live driver tracking | Follow the Amazon driver on the map | off | Adds a driver tracker per parcel, updated every minute while Amazon's own fleet delivers it. See [Live driver tracking](#live-driver-tracking). |
 
 Polling isn't one of these settings: the integration polls on a dynamic,
 status-driven schedule with nothing to configure.
@@ -252,9 +255,55 @@ triggers:
 
 Things to know:
 
-- **It is as fresh as the last poll.** Out-for-delivery parcels are polled every 15 minutes, so a driver can pass a few stops in between.
+- **It is as fresh as the last poll.** Out-for-delivery parcels are polled every 15 minutes, so a driver can pass a few stops in between. With [live driver tracking](#live-driver-tracking) on, the driver's tracker has a fresher count (`stops_remaining`, every minute), so the two can differ for a while.
 - **A change in the count fires no event**, only the sensor updates.
-- **Only the German and English wording is read so far** ("8 Stopps entfernt", "Du bist der nächste Halt", "8 stops away", amazon.de). Other wording is logged once as a warning, so it can be added.
+- **Only the German, English and French wording is read so far** ("8 Stopps entfernt", "Du bist der nächste Halt", "8 stops away" on amazon.de, "5 livraisons avant la vôtre." on amazon.fr). Other wording is logged once as a warning, so it can be added.
+
+## Live driver tracking
+
+Turn on **Follow the Amazon driver on the map** in the options, and each parcel
+that Amazon's own fleet has out for delivery gets a `device_tracker` for its
+driver (for example `device_tracker.amazon_amazon_fr_driver_<code>`). It asks
+Amazon's live map for the driver's position every minute, the way the tracking
+page does, and the tracker shows the driver on Home Assistant's map. Its
+attributes say which parcel it follows (`barcode`), the stops left before yours
+(`stops_remaining`), whether yours is the next stop (`next_stop`) and when the
+position was taken (`located_at`).
+
+For a notification when the driver is close, combine it with the
+[Proximity](https://www.home-assistant.io/integrations/proximity/) integration
+or a zone, or watch for any driver whose next stop is yours:
+
+```yaml
+triggers:
+  - trigger: template
+    value_template: >-
+      {{ states.device_tracker
+         | selectattr('attributes.next_stop', 'defined')
+         | selectattr('attributes.next_stop')
+         | list | count > 0 }}
+```
+
+Things to know:
+
+- **Off by default.** Each check is one more request on your Amazon account.
+  It only runs while a parcel is out for delivery with Amazon's own fleet, and
+  stops once nothing is.
+- **Only Amazon's own fleet.** A parcel that DHL, DPD or another carrier
+  delivers has no live map on Amazon.
+- **The tracker comes and goes with the delivery.** It appears when the parcel
+  is out for delivery, is unavailable until the live map has a position, and
+  is removed once the parcel is no longer out for delivery.
+- **The delivery ends the tracking.** When the live map says delivered, the
+  integration reads your orders straight away, so the parcel's delivered event
+  and photo come within a minute instead of at the next poll.
+- **The route is recorded** like any device tracker's, so the map card can
+  draw it (`hours_to_show`). The recorder's retention decides how long it is
+  kept.
+- **It steps back when Amazon refuses.** If Amazon throttles or refuses the
+  live map, tracking waits for the next account poll before asking again.
+- **Seen on amazon.fr only so far.** Another storefront may not offer the live
+  map; the tracker then stays unavailable.
 
 ## Events
 

@@ -33,12 +33,14 @@ from ..const import (
     ParcelStatus,
 )
 from .auth import exchange_token_for_cookies, refresh_access_token
-from .errors import AmazonApiError, AmazonAuthError
+from .errors import AmazonApiError, AmazonAuthError, AmazonLiveRefusedError
 from .locales import classify_order_text
 from .pages import (
     BUSINESS_HISTORY_PATH,
     DISABLE_CSD_QUERY,
+    LIVE_LOCATION_PATH,
     BusinessRequest,
+    LiveReading,
     OrderTile,
     belongs_to_shipment,
     build_record,
@@ -48,10 +50,13 @@ from .pages import (
     describe_page,
     is_csd_encrypted,
     is_track_page_path,
+    live_token_rejected,
     looks_signed_out,
     page_timezone,
     parse_business_cards,
     parse_business_shell,
+    parse_live_location,
+    parse_live_token,
     parse_order_tiles,
     parse_track_link,
     parse_track_page,
@@ -125,6 +130,9 @@ class AmazonClient:
         # Kept out of the records: the link opens without signing in, and a
         # record is what reaches attributes and event payloads.
         self._photo_urls: dict[tuple[Any, Any, Any], str] = {}
+        # Tracking id -> tracking page and the live map's token, kept out of
+        # the records like the photo link.
+        self._live: dict[str, tuple[str, str]] = {}
 
     async def _authenticate(self) -> None:
         """Renew the access token and mint fresh website cookies."""
@@ -406,6 +414,8 @@ class AmazonClient:
         )
         if track is not None and track.delivery_photo_url:
             self._photo_urls[_record_shipment(record)] = track.delivery_photo_url
+        if track is not None and track.tracking_id and track.live_token and track_path:
+            self._live[track.tracking_id] = (track_path, track.live_token)
         return record
 
     def _merge_shared_tracking(
@@ -446,6 +456,56 @@ class AmazonClient:
                     f"HTTP {response.status}", status_code=response.status
                 )
             return await response.read(), response.content_type
+
+    async def async_live_location(self, tracking_id: str) -> LiveReading | None:
+        """Ask the live map where the driver bringing a parcel is.
+
+        Uses the cookies of the last poll. A refused token is renewed once by
+        loading the tracking page again.
+        """
+        known = self._live.get(tracking_id)
+        if known is None:
+            return None
+        path, token = known
+        payload = await self._post_live(tracking_id, token)
+        if live_token_rejected(payload):
+            fresh = parse_live_token(await self._fetch_page(path))
+            if fresh is None:
+                raise AmazonLiveRefusedError("tracking page carries no live token")
+            self._live[tracking_id] = (path, fresh)
+            payload = await self._post_live(tracking_id, fresh)
+            if live_token_rejected(payload):
+                warn_once(
+                    "live-token-refused",
+                    "Amazon's live map refused a token fresh from the tracking"
+                    " page; live tracking pauses until the next account poll.",
+                )
+                raise AmazonLiveRefusedError("live map refused a fresh token")
+        return parse_live_location(payload)
+
+    async def _post_live(self, tracking_id: str, token: str) -> Any:
+        async with self._session.post(
+            f"https://www.{self._domain}{LIVE_LOCATION_PATH}",
+            data={"trackingId": tracking_id, "csrfToken": token},
+            headers={
+                "User-Agent": WEB_USER_AGENT,
+                "Accept": "application/json",
+                "X-Requested-With": "XMLHttpRequest",
+            },
+        ) as response:
+            if response.status in (401, 403):
+                raise AmazonLiveRefusedError(
+                    f"HTTP {response.status}", status_code=response.status
+                )
+            if response.status != 200:
+                raise AmazonApiError(
+                    f"HTTP {response.status}", status_code=response.status
+                )
+            try:
+                return await response.json(content_type=None)
+            except ValueError as err:
+                # A sign-in page instead of JSON; the next poll deals with it.
+                raise AmazonLiveRefusedError("live map answered no JSON") from err
 
     def _is_final(
         self,
@@ -559,4 +619,6 @@ class AmazonClient:
             for shipment, url in self._photo_urls.items()
             if shipment in listed
         }
+        codes = {record.get("tracking_id") for record in records}
+        self._live = {code: v for code, v in self._live.items() if code in codes}
         return records

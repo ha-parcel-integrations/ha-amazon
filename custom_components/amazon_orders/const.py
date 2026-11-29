@@ -27,7 +27,13 @@ class ParcelStatus(StrEnum):
     UNKNOWN = "unknown"  # Raw status we have not mapped yet
 
 
-PLATFORMS = [Platform.BUTTON, Platform.CALENDAR, Platform.IMAGE, Platform.SENSOR]
+PLATFORMS = [
+    Platform.BUTTON,
+    Platform.CALENDAR,
+    Platform.DEVICE_TRACKER,
+    Platform.IMAGE,
+    Platform.SENSOR,
+]
 
 # Every optional key the parcel contract defines. CAPABILITIES below must be a
 # subset of this — it exists so a typo in CAPABILITIES fails a test instead of
@@ -177,6 +183,13 @@ STAGGER_MINUTES = 7
 # need a second call per parcel the cost is real.
 CONF_INCLUDE_HISTORY = "include_history"
 DEFAULT_INCLUDE_HISTORY = False
+
+# Live driver tracking is opt-in: while Amazon's own fleet has a parcel out for
+# delivery, the driver's position is asked for every LIVE_INTERVAL_SECONDS, one
+# more request on the user's account each time.
+CONF_LIVE_TRACKING = "live_tracking"
+DEFAULT_LIVE_TRACKING = False
+LIVE_INTERVAL_SECONDS = 60
 
 # Cap each parcel's history to the most recent N events so the attribute stays
 # well under HA's ~16 KB state-attribute limit.

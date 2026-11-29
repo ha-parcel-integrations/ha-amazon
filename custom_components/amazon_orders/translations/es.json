@@ -74,6 +74,15 @@
             "data_description": {
               "hand_off": "Los paquetes de transportistas sin integración configurada se quedan aquí."
             }
+          },
+          "live_tracking": {
+            "name": "Seguimiento del repartidor en directo",
+            "data": {
+              "live_tracking": "Seguir al repartidor de Amazon en el mapa"
+            },
+            "data_description": {
+              "live_tracking": "Mientras la flota propia de Amazon entrega uno de tus paquetes, se consulta la posición del repartidor cada minuto. Cada consulta es una petición más a tu cuenta de Amazon."
+            }
           }
         }
       }
@@ -104,6 +113,11 @@
     "calendar": {
       "deliveries": {
         "name": "Entregas"
+      }
+    },
+    "device_tracker": {
+      "driver": {
+        "name": "Repartidor {barcode}"
       }
     },
     "image": {

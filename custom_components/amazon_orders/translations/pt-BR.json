@@ -74,6 +74,15 @@
             "data_description": {
               "hand_off": "Encomendas de transportadoras sem integração configurada continuam aqui."
             }
+          },
+          "live_tracking": {
+            "name": "Rastreamento do entregador ao vivo",
+            "data": {
+              "live_tracking": "Acompanhar o entregador da Amazon no mapa"
+            },
+            "data_description": {
+              "live_tracking": "Enquanto a frota própria da Amazon entrega um dos seus pacotes, a posição do entregador é consultada a cada minuto. Cada consulta é mais uma solicitação na sua conta Amazon."
+            }
           }
         }
       }
@@ -104,6 +113,11 @@
     "calendar": {
       "deliveries": {
         "name": "Entregas"
+      }
+    },
+    "device_tracker": {
+      "driver": {
+        "name": "Entregador {barcode}"
       }
     },
     "image": {
