@@ -146,7 +146,13 @@ class LiveTracker:
                     continue
                 if self._paused_until is not None:
                     break
-                reading = await self._async_read(code)
+                answered, reading = await self._async_read(code)
+                if not answered:
+                    # A one-off failure keeps the last position; a pause may
+                    # last a quarter of an hour, too long for a stale one.
+                    if self._paused_until is not None:
+                        self._readings.pop(barcode, None)
+                    continue
                 if reading is None:
                     self._readings.pop(barcode, None)
                     continue
@@ -167,10 +173,11 @@ class LiveTracker:
             # The poll then fires the delivered event and fetches the photo.
             await self._request_refresh()
 
-    async def _async_read(self, code: str) -> LiveReading | None:
+    async def _async_read(self, code: str) -> tuple[bool, LiveReading | None]:
+        """Return whether the live map answered, and what it said."""
         try:
             async with asyncio.timeout(LIVE_TIMEOUT_SECONDS):
-                return await self._client.async_live_location(code)
+                return True, await self._client.async_live_location(code)
         except AmazonApiError as err:
             if err.status_code in (429, 503) or isinstance(
                 err, (AmazonAuthError, AmazonLiveRefusedError)
@@ -183,4 +190,4 @@ class LiveTracker:
             _LOGGER.debug("Amazon's live map failed: %s", err.detail)
         except (aiohttp.ClientError, TimeoutError) as err:
             _LOGGER.debug("Amazon's live map failed: %s", type(err).__name__)
-        return None
+        return False, None

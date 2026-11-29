@@ -973,6 +973,18 @@ def _number(value: Any) -> float | None:
     return float(value)
 
 
+def _epoch(value: float | None) -> datetime | None:
+    # No capture settles seconds against milliseconds, so both are read.
+    if value is None:
+        return None
+    if value > 1e11:
+        value /= 1000
+    try:
+        return datetime.fromtimestamp(value, UTC)
+    except (OverflowError, OSError, ValueError):
+        return None
+
+
 def parse_live_location(payload: Any) -> LiveReading | None:
     """Read the live map's answer; ``None`` when Amazon reports a failure.
 
@@ -996,9 +1008,7 @@ def parse_live_location(payload: Any) -> LiveReading | None:
                 latitude=latitude,
                 longitude=longitude,
                 accuracy=_number(geo.get("accuracy")),
-                located_at=datetime.fromtimestamp(located, UTC)
-                if located is not None
-                else None,
+                located_at=_epoch(located),
             )
     # A string on the wire ("5"), and null once the driver is at the door.
     stops = details.get("stopsRemaining")

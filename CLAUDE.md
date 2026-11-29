@@ -96,7 +96,9 @@ the structured state a response carries over anything meant for display.
   coordinates. No event for a count change, and the account poll is not made
   faster for it (every poll loads several pages on the user's account).
 - **Live driver tracking is opt-in** (`CONF_LIVE_TRACKING`, off by default;
-  confirmed on amazon.fr, 2026-11-27). `account/live.py` runs beside the
+  built on amazon.fr captures of a real delivery, 2026-11-27, but not yet run
+  on a live parcel; the position's timestamp is read as seconds or
+  milliseconds, since no capture settles the unit). `account/live.py` runs beside the
   coordinator, not in it: every `LIVE_INTERVAL_SECONDS` it makes one light
   request per parcel that is `out_for_delivery`, carried by `Amazon` and keyed
   on a real tracking id, with the cookies of the last poll and a token the
@@ -112,7 +114,8 @@ the structured state a response carries over anything meant for display.
   so the delivered event and photo do not wait for the next poll. 429/503,
   a refused session (401/403, a sign-in page) and a token refused again right
   after renewal (warns once) pause it until the next account poll; it never
-  raises reauth, the poll does.
+  raises reauth, the poll does. A pause drops the last position; a one-off
+  failure (a timeout, another HTTP error) keeps it.
   Only `PICKED_UP`, `YOU_ARE_NEXT` and `DELIVERED` have been seen; another
   state warns once.
 - **Auth failure -> reauth once, then polling pauses** (`AmazonAuthError` ->

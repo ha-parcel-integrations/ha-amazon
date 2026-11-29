@@ -1781,6 +1781,19 @@ def test_a_position_without_a_timestamp_is_still_a_position():
     assert reading.position.located_at is None
 
 
+def test_a_timestamp_in_milliseconds_reads_the_same():
+    reading = parse_live_location(live_answer(located_at=1_790_000_000_000))
+    assert reading.position.located_at == datetime(
+        2026, 9, 21, 14, 13, 20, tzinfo=timezone.utc
+    )
+
+
+def test_an_impossible_timestamp_keeps_the_position():
+    reading = parse_live_location(live_answer(located_at=10**30))
+    assert reading.position.located_at is None
+    assert reading.position.latitude == DRIVER_LAT
+
+
 @pytest.mark.parametrize("stops", ["", "a few", True])
 def test_an_unreadable_stop_count_is_left_out(stops):
     assert parse_live_location(live_answer(stops=stops)).stops_remaining is None

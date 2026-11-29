@@ -210,7 +210,7 @@ async def test_the_pause_ends_on_its_own_too(hass, freezer):
         TimeoutError(),
     ],
 )
-async def test_a_failed_request_drops_the_position_and_carries_on(hass, error):
+async def test_a_failed_request_keeps_the_position_and_carries_on(hass, error):
     tracker, client, _ = await _tracker(hass, _reading())
     tracker.async_set_parcels([_amazon()])
     await hass.async_block_till_done()
@@ -218,12 +218,39 @@ async def test_a_failed_request_drops_the_position_and_carries_on(hass, error):
     client.async_live_location.side_effect = error
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
     await hass.async_block_till_done()
-    assert tracker.reading(ACTIVE_CODE) is None
+    assert tracker.located == 1
 
     client.async_live_location.side_effect = None
+    client.async_live_location.return_value = _reading(stops="4")
     async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=122))
     await hass.async_block_till_done()
-    assert tracker.reading(ACTIVE_CODE) is not None
+    assert tracker.reading(ACTIVE_CODE).stops_remaining == 4
+    tracker.async_stop()
+
+
+async def test_a_pause_drops_the_position(hass):
+    tracker, client, _ = await _tracker(hass, _reading())
+    tracker.async_set_parcels([_amazon()])
+    await hass.async_block_till_done()
+
+    client.async_live_location.side_effect = AmazonApiError("HTTP 429", status_code=429)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
+    await hass.async_block_till_done()
+
+    assert tracker.reading(ACTIVE_CODE) is None
+    tracker.async_stop()
+
+
+async def test_an_empty_answer_drops_the_position(hass):
+    tracker, client, _ = await _tracker(hass, _reading())
+    tracker.async_set_parcels([_amazon()])
+    await hass.async_block_till_done()
+
+    client.async_live_location.return_value = None
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=61))
+    await hass.async_block_till_done()
+
+    assert tracker.reading(ACTIVE_CODE) is None
     tracker.async_stop()
 
 
