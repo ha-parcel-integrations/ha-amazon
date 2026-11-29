@@ -60,6 +60,7 @@ LOCALE = Locale(
         "zondag",
     ),
     delivery_by=("Bezorging door", "Levering door"),
+    unnamed_carrier_headers=("bezorginfo",),
     events={
         "je pakket is aangekomen bij een amazon-faciliteit": ParcelStatus.IN_TRANSIT,
         "je pakket heeft een amazon-faciliteit verlaten": ParcelStatus.IN_TRANSIT,
