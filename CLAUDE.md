@@ -319,6 +319,17 @@ the structured state a response carries over anything meant for display.
   instead of two. Only the tracking page's own path counts, never a sub-path
   under it: a delivered line's page links a delivery-feedback survey there
   ahead of the real tracking link, so the tracking-link pattern stays narrow.
+- **amazon.com sends the iPhone user agent from the tracking page to the
+  order details** (#63, confirmed by the reporter's page source, 2026-11-29):
+  that page has no page state and no timeline we read, which is what #32
+  saw. A tracking page that lands on `/your-orders/order-details` is loaded
+  once more with `DESKTOP_USER_AGENT`, and the client then asks for tracking
+  pages that way for the rest of its life; other storefronts never land
+  there and keep the mobile one. Whether Amazon takes our cookies with the
+  desktop agent is unconfirmed, so a refusal of that retry never raises
+  reauth: the mobile page stands, the client stops trying until a restart,
+  and it warns once. The order details' `photoOnDelivery` component is read
+  as a photo region too, so the photo comes either way.
 - **Amazon Business** (seen on amazon.fr): the orders page is an empty shell
   and the list comes from a separate call whose parameters and anti-forgery
   token the shell carries; the client switches to it only when the shell

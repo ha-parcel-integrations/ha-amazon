@@ -56,6 +56,7 @@ from ..payloads import (
     business_shell,
     business_tracker_path,
     live_answer,
+    order_details_page,
     orders_page,
     pop_page,
     progress_tracker_path,
@@ -328,6 +329,11 @@ def test_delivery_photo_falls_back_to_the_noscript_image():
         f'<noscript><img alt="" src="{escaped}"/></noscript></div></body></html>'
     )
     assert parse_delivery_photo(page) == FAKE_PHOTO_URL
+
+
+def test_delivery_photo_is_read_from_amazon_com_s_order_details():
+    assert parse_delivery_photo(order_details_page()) == FAKE_PHOTO_URL
+    assert parse_delivery_photo(order_details_page(photo=None)) is None
 
 
 def test_tracking_id_tolerates_the_dutch_label():

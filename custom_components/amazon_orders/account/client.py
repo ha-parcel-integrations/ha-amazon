@@ -70,6 +70,12 @@ WEB_USER_AGENT = (
     "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 "
     "(KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1"
 )
+# suite: allow browser user-agent (amazon.com redirects the iPhone one from the tracking page to order details, #63)
+DESKTOP_USER_AGENT = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
+_ORDER_DETAILS_PATH = "/your-orders/order-details"
 
 _ShipmentKey = tuple[str, str, str]
 
@@ -133,6 +139,9 @@ class AmazonClient:
         # Tracking id -> tracking page and the live map's token, kept out of
         # the records like the photo link.
         self._live: dict[str, tuple[str, str]] = {}
+        # Whether tracking pages are asked for as a desktop browser: unknown
+        # until one lands on order details, False once that is refused.
+        self._desktop_track: bool | None = None
 
     async def _authenticate(self) -> None:
         """Renew the access token and mint fresh website cookies."""
@@ -364,7 +373,7 @@ class AmazonClient:
         elif is_track_page_path(lead_path):
             # amazon.fr links an in-flight line straight to its tracking page.
             track_path = lead_path
-            track_page = await self._fetch_page(lead_path)
+            track_page = await self._fetch_track_page(lead_path)
         else:
             shipment_id = tiles[0].shipment_id
             remembered = self._track_paths.get(tiles[0].key)
@@ -380,7 +389,7 @@ class AmazonClient:
                 or remembered
             )
             if track_path:
-                track_page = await self._fetch_page(track_path)
+                track_page = await self._fetch_track_page(track_path)
         if track_path:
             self._track_paths[tiles[0].key] = track_path
         track = None
@@ -417,6 +426,40 @@ class AmazonClient:
         if track is not None and track.tracking_id and track.live_token and track_path:
             self._live[track.tracking_id] = (track_path, track.live_token)
         return record
+
+    async def _fetch_track_page(self, path: str) -> str:
+        """Load a tracking page, as a desktop browser where Amazon needs that.
+
+        amazon.com sends the iPhone user agent from the tracking page to the
+        order details, which carries no page state or timeline we read (#63).
+        """
+        page: str | None = None
+        if self._desktop_track is not True:
+            page = await self._fetch_page(path)
+            if (
+                self._desktop_track is False
+                or _ORDER_DETAILS_PATH not in self._landed_on
+            ):
+                return page
+            self._desktop_track = True
+        try:
+            desktop = await self._fetch_page(
+                path, headers={"User-Agent": DESKTOP_USER_AGENT}
+            )
+            if _ORDER_DETAILS_PATH not in self._landed_on:
+                return desktop
+        except AmazonAuthError:
+            pass  # Only this retry was refused; the mobile page decides below.
+        if page is None:
+            page = await self._fetch_page(path)
+        self._desktop_track = False
+        warn_once(
+            "desktop-track-refused",
+            "Amazon sends this storefront's tracking pages to the order details,"
+            " for a desktop browser too; the delivery photo is read from there,"
+            " the timeline and stop count stay empty.",
+        )
+        return page
 
     def _merge_shared_tracking(
         self, records: list[dict[str, Any]]

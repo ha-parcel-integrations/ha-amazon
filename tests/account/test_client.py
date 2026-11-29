@@ -28,6 +28,7 @@ from ..payloads import (
     FEEDBACK_PATH,
     LIVE_TOKEN,
     LIVE_TOKEN_REFUSED,
+    ORDER_DETAILS_URL,
     ORDER_ID,
     business_card,
     business_history,
@@ -35,6 +36,7 @@ from ..payloads import (
     business_shell,
     business_tracker_path,
     live_answer,
+    order_details_page,
     orders_page,
     pop_page,
     progress_tracker_path,
@@ -431,6 +433,91 @@ async def test_in_flight_shipment_is_re_read_every_poll():
     await client.async_get_parcels()
 
     assert sum("ship-track" in url for url in _gets(session)) == 2
+
+
+def _redirected(session: FakeSession, shipment: str, *responses: FakeResponse):
+    """Script an in-flight shipment whose tracking page answers ``responses``."""
+    _shipment(session, shipment, milestone="IN_PROGRESS")
+    session.add("GET", f"orderId=000-0000001-0000001&shipmentId={shipment}", *responses)
+
+
+def _track_agents(session: FakeSession) -> list[str]:
+    return [
+        "iPhone" if "iPhone" in kwargs["headers"]["User-Agent"] else "desktop"
+        for method, url, kwargs in session.calls
+        if method == "GET" and "ship-track" in url
+    ]
+
+
+def _shipment_of(record: dict) -> tuple:
+    return (record["order_id"], record["shipment_id"], record["package_id"])
+
+
+MOBILE_DETAILS = FakeResponse(200, order_details_page(), url=ORDER_DETAILS_URL)
+
+
+async def test_a_tracking_page_sent_to_order_details_is_read_as_a_desktop():
+    session = _session(_active_tile("SHIPactive1"))
+    _redirected(
+        session,
+        "SHIPactive1",
+        MOBILE_DETAILS,
+        FakeResponse(
+            200, track_page(milestone="IN_PROGRESS", events=DELIVERED_EVENTS[1:])
+        ),
+    )
+    client = _client(session)
+
+    records = await client.async_get_parcels()
+    await client.async_get_parcels()
+
+    assert records[0]["milestone"] == "IN_PROGRESS"
+    assert records[0]["events"]
+    # The next poll asks as a desktop straight away.
+    assert _track_agents(session) == ["iPhone", "desktop", "desktop"]
+
+
+async def test_order_details_for_a_desktop_too_reads_the_photo_from_it(caplog):
+    session = _session(_active_tile("SHIPactive1"))
+    _redirected(session, "SHIPactive1", MOBILE_DETAILS)
+    client = _client(session)
+
+    records = await client.async_get_parcels()
+    await client.async_get_parcels()
+
+    assert client.delivery_photo_url(_shipment_of(records[0])) == FAKE_PHOTO_URL
+    assert _track_agents(session) == ["iPhone", "desktop", "iPhone"]
+    assert caplog.text.count("for a desktop browser too") == 1
+
+
+async def test_a_desktop_refused_keeps_the_sign_in_and_the_mobile_page():
+    session = _session(_active_tile("SHIPactive1"))
+    _redirected(session, "SHIPactive1", MOBILE_DETAILS, FakeResponse(403, "refused"))
+    client = _client(session)
+
+    records = await client.async_get_parcels()
+
+    assert client.delivery_photo_url(_shipment_of(records[0])) == FAKE_PHOTO_URL
+    assert _track_agents(session) == ["iPhone", "desktop"]
+
+
+async def test_a_desktop_refused_later_falls_back_to_the_mobile_page():
+    session = _session(_active_tile("SHIPactive1"))
+    _redirected(
+        session,
+        "SHIPactive1",
+        MOBILE_DETAILS,
+        FakeResponse(200, track_page(milestone="IN_PROGRESS")),
+        FakeResponse(403, "refused"),
+        MOBILE_DETAILS,
+    )
+    client = _client(session)
+
+    await client.async_get_parcels()
+    records = await client.async_get_parcels()
+
+    assert client.delivery_photo_url(_shipment_of(records[0])) == FAKE_PHOTO_URL
+    assert _track_agents(session) == ["iPhone", "desktop", "desktop", "iPhone"]
 
 
 async def test_delivered_long_ago_is_not_followed():

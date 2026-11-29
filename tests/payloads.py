@@ -82,6 +82,22 @@ def pop_page(track_path: str | None = None) -> str:
     return f"<html><body>{link}</body></html>"
 
 
+ORDER_DETAILS_URL = "https://www.amazon.com/your-orders/order-details?orderId=x"
+
+
+def order_details_page(photo: str | None = FAKE_PHOTO_URL) -> str:
+    """amazon.com's mobile order details, where it sends the tracking page (#63)."""
+    parts = ["<html><head><title>Order Details</title></head><body>"]
+    if photo:
+        parts.append(
+            '<div data-oui-component="photoOnDelivery" data-oui-variant="MOBILE">'
+            f'<img alt="Photo of delivery" src="{photo.replace("&", "&amp;")}"'
+            ' class="od-photo-on-delivery-img"/></div>'
+        )
+    parts.append("</body></html>")
+    return "".join(parts)
+
+
 def track_path(shipment_id: str, order_id: str = ORDER_ID) -> str:
     """The ship-track path a pop page links to."""
     return (

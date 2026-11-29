@@ -92,7 +92,9 @@ _PAGE_TITLE_RE = re.compile(r"<title[^>]*>([^<]*)</title>", re.I)
 # placeholder; the ``<noscript>`` twin inside the same popup carries the URL in
 # a plain ``src`` and survives a class rename, so it is tried as well.
 _POD_REGION_RE = re.compile(
-    r"(?:pt-delivery-card-pod-popup|a-popover-pt-delivery-card-pod-popup-content)"
+    r"(?:pt-delivery-card-pod-popup|a-popover-pt-delivery-card-pod-popup-content"
+    # amazon.com's order details, where the tracking page redirects (#63).
+    r'|data-oui-component="photoOnDelivery")'
     r".*?(?:</div>|</span>)",
     re.S,
 )
