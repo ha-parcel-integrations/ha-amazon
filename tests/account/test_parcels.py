@@ -585,6 +585,8 @@ def test_carrier_names(caplog):
     assert normalize_parcel(raw)["carrier"] == "Colis Privé"
     raw["carrier_code"] = "DPDDE"
     assert normalize_parcel(raw)["carrier"] == "DPD"
+    raw["carrier_code"] = "DPD"
+    assert normalize_parcel(raw)["carrier"] == "DPD"
     raw["carrier_code"] = "Amazon"
     assert normalize_parcel(raw)["carrier"] == "Amazon"
     # Amazon's casing of a code varies; the name is the carrier's own spelling.

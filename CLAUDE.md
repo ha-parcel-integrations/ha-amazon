@@ -232,7 +232,8 @@ the structured state a response carries over anything meant for display.
   `Zustellung: 20. Oktober` or `Zustellung: 20. Oktober - 21. Oktober`;
   amazon.es's `Llega hoy`/`Llega mañana` and `Llegará el 27 de noviembre`,
   a weekday ahead of the day allowed (#48: the reporter described its shape,
-  not a verbatim line);
+  not a verbatim line); amazon.nl's `Wordt bezorgd tussen 3 december en
+  5 december` (#72, both months always written);
   matched whole so a timed line never qualifies) gives a
   whole-day window, 00:00 to 23:59:59 in the page's zone, else the HA zone
   `read_at` carries; the calendar shows it as an all-day event (#43). The timed window wins when both exist. A timed order
@@ -392,7 +393,9 @@ which exposes more (delivery window, pickup point, full history).
   `track_parcel` there). `DPDDE` (DPD Germany, #41) is named `DPD` but
   deliberately not in the table: `dpd.track_parcel` only adds to a myDPD app
   account and refuses DPD Germany, so a German user would get a Repair issue
-  and refused hand-offs. Add it once ha-dpd takes a DPD Germany number. On amazon.ca, a tracking page names the courier
+  and refused hand-offs. Add it once ha-dpd takes a DPD Germany number.
+  amazon.nl's plain `DPD` (DPD Netherlands, #72) is named `DPD` as well and
+  is not in the table either: no hand-off to ha-dpd has been tried with one. On amazon.ca, a tracking page names the courier
   plainly as `Intelcom` rather than by an Amazon code; `account/pages.py`'s
   `_CARRIER_ALIASES` folds it into `DRAGONFLY` before it reaches this table,
   since Intelcom is Dragonfly Shipping's Canadian brand and `ha-dragonfly`'s

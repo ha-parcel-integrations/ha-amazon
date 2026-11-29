@@ -1416,6 +1416,16 @@ ARRIVAL_TODAY = date(2026, 10, 25)
         ("Llegará el 3 de enero", (date(2027, 1, 3), date(2027, 1, 3))),
         ("Llegará el 31 de febrero", None),
         ("Llegará el 3 de foo", None),
+        # #72: amazon.nl.
+        (
+            "Wordt bezorgd tussen 3 december en 5 december",
+            (date(2026, 12, 3), date(2026, 12, 5)),
+        ),
+        (
+            "Wordt bezorgd tussen 30 december en 2 januari",
+            (date(2026, 12, 30), date(2027, 1, 2)),
+        ),
+        ("Wordt bezorgd tussen 3 foo en 5 december", None),
         (None, None),
     ],
 )

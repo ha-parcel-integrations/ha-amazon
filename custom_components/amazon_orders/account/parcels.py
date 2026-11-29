@@ -76,6 +76,8 @@ _CARRIER_NAMES = {
     "dhl_connect": "DHL",
     # DPD Germany (#41).
     "dpdde": "DPD",
+    # DPD Netherlands (#72).
+    "dpd": "DPD",
     "amazon": "Amazon",
     "colis_prive_belu": "Colis Privé",
     # Not an Amazon code: guessed from the tracking id (pages._guess_carrier).

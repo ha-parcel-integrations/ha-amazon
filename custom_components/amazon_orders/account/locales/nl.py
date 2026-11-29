@@ -11,6 +11,7 @@ LOCALE = Locale(
         "wordt morgen bezorgd": ParcelStatus.IN_TRANSIT,
         "wordt bezorgd op woensdag": ParcelStatus.IN_TRANSIT,
         "wordt bezorgd op donderdag": ParcelStatus.IN_TRANSIT,
+        "wordt bezorgd tussen": ParcelStatus.IN_TRANSIT,
     },
     status_plausible={
         "verwacht": ParcelStatus.IN_TRANSIT,
@@ -75,6 +76,11 @@ LOCALE = Locale(
         "bezorgd in brievenbus": ParcelStatus.DELIVERED,
     },
     delivered_events=("bezorgd",),
+    arrival=(
+        # "Wordt bezorgd tussen 3 december en 5 december" (#72).
+        r"wordt\s+bezorgd\s+tussen\s+(?P<d1>\d{1,2})\s+(?P<m1>[^\W\d_]+)\s+en\s+"
+        r"(?P<d2>\d{1,2})\s+(?P<m2>[^\W\d_]+)",
+    ),
     window_day=(
         # "Bezorging nu op vrijdag tussen 17h - 19h": a rescheduled delivery,
         # sent without a countdown.
