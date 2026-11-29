@@ -9,6 +9,7 @@ LOCALE = Locale(
         "vandaag bezorgd": ParcelStatus.DELIVERED,
         "wordt vandaag bezorgd": ParcelStatus.OUT_FOR_DELIVERY,
         "wordt morgen bezorgd": ParcelStatus.IN_TRANSIT,
+        "wordt bezorgd op woensdag": ParcelStatus.IN_TRANSIT,
         "wordt bezorgd op donderdag": ParcelStatus.IN_TRANSIT,
     },
     status_plausible={
@@ -17,7 +18,6 @@ LOCALE = Locale(
         "wordt bezorgd": ParcelStatus.IN_TRANSIT,
         "wordt bezorgd op maandag": ParcelStatus.IN_TRANSIT,
         "wordt bezorgd op dinsdag": ParcelStatus.IN_TRANSIT,
-        "wordt bezorgd op woensdag": ParcelStatus.IN_TRANSIT,
         "wordt bezorgd op vrijdag": ParcelStatus.IN_TRANSIT,
         "wordt bezorgd op zaterdag": ParcelStatus.IN_TRANSIT,
         "wordt bezorgd op zondag": ParcelStatus.IN_TRANSIT,
