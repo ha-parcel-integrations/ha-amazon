@@ -28,6 +28,7 @@ from ..const import (
 )
 from ..contents import join_contents
 from .locales import (
+    COLLECTED,
     DELIVERED_EVENTS,
     EVENTS,
     UNNAMED_CARRIER_HEADERS,
@@ -471,6 +472,12 @@ def is_pickup(
     )
 
 
+def _collected(raw: dict) -> bool:
+    """Whether the order line says the parcel was collected at a pickup point."""
+    text = str(raw.get("order_status") or "").strip().lower()
+    return text.startswith(COLLECTED)
+
+
 def _contents(raw: dict) -> str | None:
     """Return the order lines' titles of the shipment as one text."""
     items = raw.get("items")
@@ -512,7 +519,7 @@ def normalize_parcel(raw: dict, *, include_history: bool = False) -> dict:
         "planned_from": planned_from,
         "planned_to": planned_to,
         "pickup": is_pickup(
-            None,
+            _collected(raw),
             status,
             (
                 _event_status(event.get("message"))

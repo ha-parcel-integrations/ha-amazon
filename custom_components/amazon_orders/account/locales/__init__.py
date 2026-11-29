@@ -68,6 +68,7 @@ PAST_WEEKDAYS: dict[str, int] = {
 UPCOMING_WEEKDAYS: dict[str, int] = {
     name: number for loc in _ALL for number, name in enumerate(loc.upcoming_weekdays)
 }
+COLLECTED: tuple[str, ...] = tuple(p for loc in _ALL for p in loc.collected)
 UNNAMED_CARRIER_HEADERS = frozenset(
     h for loc in _ALL for h in loc.unnamed_carrier_headers
 )

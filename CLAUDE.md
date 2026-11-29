@@ -199,12 +199,14 @@ the structured state a response carries over anything meant for display.
   readable day warns once and the shipment stays in transit.
 - **`None` on purpose:** `sender`, `receiver`, `weight`, `dimensions`
   (`pickup_point` too, until a real name is seen).
-- **`pickup`** is `is_pickup(None, status, event statuses)`: Amazon has no
+- **`pickup`** is `is_pickup(collected, status, event statuses)`: Amazon has no
   structured route flag, so it is true once the status or any timeline event
-  maps to `AT_PICKUP_POINT`; `pickup_point` stays `None` until a real name is
+  maps to `AT_PICKUP_POINT`, or when the order line starts with a locale's
+  `collected` wording (amazon.fr's `Prélevé le <date>`, an Amazon Locker parcel
+  already collected, #58; it is `delivered` and gives its day like `Livré`); `pickup_point` stays `None` until a real name is
   seen. Both pickup sensors (`en_route_to_pickup_point`, `awaiting_pickup`) are
   exposed and read 0 for now. Pending: no real pickup-point parcel has been
-  seen, so no milestone, short status or timeline wording maps to
+  seen waiting, so no milestone, short status or timeline wording maps to
   `AT_PICKUP_POINT` yet; map it once a capture shows one.
 - **Window:** `planned_window` (Home Assistant's zone) and `planned_for_status` in
   `account/parcels.py` keep the predicted window and empty it once delivered;

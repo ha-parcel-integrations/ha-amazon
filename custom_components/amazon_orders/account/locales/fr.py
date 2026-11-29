@@ -6,6 +6,8 @@ from .base import SKIP, Locale
 LOCALE = Locale(
     status_confirmed={
         "livré": ParcelStatus.DELIVERED,
+        # #58: collected from an Amazon Locker.
+        "prélevé": ParcelStatus.DELIVERED,
         "arrive aujourd'hui": ParcelStatus.OUT_FOR_DELIVERY,
         "arrive": ParcelStatus.IN_TRANSIT,
         "annulé": SKIP,
@@ -56,6 +58,7 @@ LOCALE = Locale(
     order_placed=("Commande effectuée le",),
     delivery_by=("Livraison par", "Expédié avec"),
     tracking_id_labels=("Numéro de suivi",),
+    collected=("prélevé",),
     unnamed_carrier_headers=("informations sur la livraison",),
     # "5 livraisons avant la vôtre." (amazon.fr); the singular is plausible.
     stops_away=("livraisons avant la vôtre", "livraison avant la vôtre"),

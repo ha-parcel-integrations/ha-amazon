@@ -240,6 +240,8 @@ def test_only_recognised_not_yet_dispatched_text_is_registered(caplog):
         ("Delivered 3 October", ParcelStatus.DELIVERED),
         ("Livré : 7 octobre", ParcelStatus.DELIVERED),
         ("Livré aujourd'hui", ParcelStatus.DELIVERED),
+        # #58: collected from an Amazon Locker.
+        ("Prélevé le 20 novembre", ParcelStatus.DELIVERED),
         # #48: amazon.es.
         ("Entregado el 21 de noviembre", ParcelStatus.DELIVERED),
         ("Llegará el 27 de noviembre", ParcelStatus.IN_TRANSIT),
@@ -854,3 +856,14 @@ def test_contents_is_none_without_usable_items(items):
     assert normalize_parcel(record)["contents"] is None
     del record["items"]
     assert normalize_parcel(record)["contents"] is None
+
+
+def test_collected_order_line_is_a_delivered_pickup():
+    raw = untracked_record()
+    raw["order_status"] = "Prélevé le 20 novembre"  # amazon.fr, #58
+    raw["delivered_on"] = "2026-11-20"
+    parcel = normalize_parcel(raw)
+    assert parcel["status"] is ParcelStatus.DELIVERED
+    assert parcel["pickup"] is True
+    raw["order_status"] = "Livré le 20 novembre"
+    assert normalize_parcel(raw)["pickup"] is False

@@ -41,6 +41,9 @@ class Locale:
     # Exactly as written on the page, before the courier's name.
     delivery_by: tuple[str, ...] = ()
     tracking_id_labels: tuple[str, ...] = ()
+    # Order-line text, lower case, that a parcel collected from a pickup point
+    # or locker starts with.
+    collected: tuple[str, ...] = ()
     # Delivery-card headers that name no courier, lower case.
     unnamed_carrier_headers: tuple[str, ...] = ()
     # The live map's callout after the number: "3 stops away".
