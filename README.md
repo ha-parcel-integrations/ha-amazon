@@ -116,7 +116,10 @@ So when a carrier has its own integration in the
 [ha-parcel-integrations](https://ha-parcel-integrations.github.io/carriers/)
 family and you have it set up, this integration hands the parcel over to it and
 stops listing it, so you do not see it twice. Today that covers
-**DHL** (the `dhl` integration), **Colis Privé**, **Dragonfly**, **La Poste**, **bpost**
+**DHL** (the `dhl` integration), **Colis Privé**, **Dragonfly**, **La Poste**,
+**DPD** (a myDPD account for the Netherlands, France or another country DPD's
+own app covers; DPD Germany stays listed here, and no repair notice asks you to
+add DPD), **bpost**
 (a bpost hub set up for your postal code; with only a My bpost account the
 parcel stays listed here as well) and **USPS** (a USPS entry set up with API
 Tracking; with only Informed Delivery the parcel stays listed here, and no

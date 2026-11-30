@@ -395,8 +395,12 @@ which exposes more (delivery window, pickup point, full history).
   deliberately not in the table: `dpd.track_parcel` only adds to a myDPD app
   account and refuses DPD Germany, so a German user would get a Repair issue
   and refused hand-offs. Add it once ha-dpd takes a DPD Germany number.
-  amazon.nl's plain `DPD` (DPD Netherlands, #72) is named `DPD` as well and
-  is not in the table either: no hand-off to ha-dpd has been tried with one. On amazon.ca, a tracking page names the courier
+  amazon.nl's and amazon.fr's plain `DPD` (#72, #73) is named `DPD` as well
+  and **is** in the table (`DPD -> dpd`, maintainer decision, 2026-11-30):
+  `dpd.track_parcel` adds it to a myDPD account on DPD's general transport,
+  which covers NL and FR; confirmed on one DPD-NL parcel, not yet via Amazon.
+  A user whose only DPD entry is DE, PL or AT gets the refusal path (one
+  warning, the parcel stays here). On amazon.ca, a tracking page names the courier
   plainly as `Intelcom` rather than by an Amazon code; `account/pages.py`'s
   `_CARRIER_ALIASES` folds it into `DRAGONFLY` before it reaches this table,
   since Intelcom is Dragonfly Shipping's Canadian brand and `ha-dragonfly`'s
@@ -443,17 +447,18 @@ which exposes more (delivery window, pickup point, full history).
   service appears, or with the last Amazon entry, never when the parcels
   needing it go away (that would re-nag a user who ignored it).
 - **Hand-off without a Repair issue:** `HAND_OFF_WITHOUT_ISSUE` (`usps`,
-  maintainer decision) is handed off when its `track_parcel` exists but never
-  raises the issue: `usps` registers it only with an API Tracking entry (an API
-  key), so an amazon.com user without one, or with Informed Delivery only,
-  would otherwise be nagged.
+  `dpd`, maintainer decisions) is handed off when its `track_parcel` exists but
+  never raises the issue: `usps` registers it only with an API Tracking entry
+  (an API key), so an amazon.com user without one, or with Informed Delivery
+  only, would otherwise be nagged; `dpd` adds a code only to a myDPD account,
+  which most Amazon customers don't have.
 - **Covered by an account-based sibling:** `HAND_OFF_COVERED_BY` (`dhl` ->
   `dhl_nl`, `bpost` -> `bpost`) means a set-up `dhl_nl` entry stops the `dhl`
   Repair issue (and clears a raised one). A bpost account shares the `bpost`
   domain but only a postal-code hub registers `track_parcel`, so any bpost
   entry covers it. The parcel is still shown here, not handed off; the
   aggregator de-duplicates.
-- **Carrier in the suite without `track_parcel`** (account-based: PostNL, DPD,
+- **Carrier in the suite without `track_parcel`** (account-based: PostNL,
   …): no hand-off, no Repair issue. The carrier account already shows the
   parcel; de-duplication is the aggregator's job (carrier record wins over the
   shop record).

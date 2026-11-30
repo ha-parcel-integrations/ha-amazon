@@ -155,6 +155,27 @@ async def test_a_la_poste_parcel_goes_to_laposte(hass):
     assert _incoming(hass) == "0"
 
 
+async def test_a_plain_dpd_parcel_goes_to_dpd_without_an_issue(hass):
+    # #73: amazon.fr's plain DPD; DPD only takes codes onto a myDPD account.
+    dpd = _register(hass, "dpd", "track_parcel")
+    await _setup(hass, [_record("01234567890123", "DPD")])
+    assert dpd == [{"tracking_code": "01234567890123", "contents": CONTENTS}]
+    assert _incoming(hass) == "0"
+
+
+async def test_dpd_without_its_service_raises_no_issue(hass):
+    await _setup(hass, [_record("01234567890123", "DPD")])
+    assert not ir.async_get(hass).issues
+    assert _incoming(hass) == "1"
+
+
+async def test_dpd_germany_is_not_handed_off(hass):
+    dpd = _register(hass, "dpd", "track_parcel")
+    await _setup(hass, [_record("01234567890123", "DPDDE")])
+    assert dpd == []
+    assert _incoming(hass) == "1"
+
+
 async def test_usps_without_its_service_raises_no_issue(hass):
     # Only an API Tracking entry takes codes; an inbox-only user is not nagged.
     MockConfigEntry(domain="usps").add_to_hass(hass)
