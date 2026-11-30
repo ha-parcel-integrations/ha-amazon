@@ -116,7 +116,7 @@ So when a carrier has its own integration in the
 [ha-parcel-integrations](https://ha-parcel-integrations.github.io/carriers/)
 family and you have it set up, this integration hands the parcel over to it and
 stops listing it, so you do not see it twice. Today that covers
-**DHL** (the `dhl` integration), **Colis Privé**, **Dragonfly**, **bpost**
+**DHL** (the `dhl` integration), **Colis Privé**, **Dragonfly**, **La Poste**, **bpost**
 (a bpost hub set up for your postal code; with only a My bpost account the
 parcel stays listed here as well) and **USPS** (a USPS entry set up with API
 Tracking; with only Informed Delivery the parcel stays listed here, and no
@@ -125,6 +125,7 @@ repair notice asks you to add it).
 On amazon.fr, a tracking page sometimes names no courier at all. When its
 tracking number has the Colissimo shape (a digit, a letter, then 11 digits), the
 parcel is shown as La Poste's, but it stays here: a guess is never handed over.
+A page that names La Poste itself is handed over like any other.
 The log says once that the courier was guessed, so you can tell us if it was
 right.
 

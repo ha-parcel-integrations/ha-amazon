@@ -147,6 +147,14 @@ async def test_a_usps_parcel_goes_to_usps(hass):
     assert _incoming(hass) == "0"
 
 
+async def test_a_la_poste_parcel_goes_to_laposte(hass):
+    # #74: amazon.fr names La Poste in the header, so it is no guess.
+    laposte = _register(hass, "laposte", "track_parcel")
+    await _setup(hass, [_record("6A00000000001", "LA_POSTE")])
+    assert laposte == [{"tracking_code": "6A00000000001", "contents": CONTENTS}]
+    assert _incoming(hass) == "0"
+
+
 async def test_usps_without_its_service_raises_no_issue(hass):
     # Only an API Tracking entry takes codes; an inbox-only user is not nagged.
     MockConfigEntry(domain="usps").add_to_hass(hass)

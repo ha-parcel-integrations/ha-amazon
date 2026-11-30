@@ -386,7 +386,8 @@ which exposes more (delivery window, pickup point, full history).
   handed off and shows those parcels here again; it untracks nothing.
 - **Mapping is a fixed table** from Amazon `carrier_code` to HA domain
   (`DHL_CONNECT -> dhl`, `COLIS_PRIVE_BELU -> colis_prive`,
-  `DRAGONFLY -> dragonfly`, `BPOST -> bpost`, `USPS -> usps`, #66), looked up in lower case
+  `DRAGONFLY -> dragonfly`, `BPOST -> bpost`, `USPS -> usps`, #66,
+  `LA_POSTE -> laposte`, #74), looked up in lower case
   because Amazon's casing of a code varies. `_CARRIER_NAMES` is keyed the
   same way and gives the carrier's own spelling (`bpost`, not the title-case
   fallback `Bpost`), so the aggregator's dedupe matches. DHL goes to `dhl`, never `dhl_nl` (no
@@ -407,6 +408,10 @@ which exposes more (delivery window, pickup point, full history).
   storefront or over a header we could not read, and **never hand off a
   guess** (maintainer decision): a wrong one would hide the parcel here and
   strand it at the carrier. Lift that only once a real hand-off confirms it.
+  amazon.fr's header `Expédié avec La Poste` (#74) names it plainly: the
+  multi-word names in `_CARRIER_ALIASES` are matched whole (the header regex
+  otherwise stops at the first word, which gave `La`), it folds into the same
+  `LA_POSTE`, is not a guess, and is handed off to `laposte`.
 - **Hand off only when `hass.services.has_service(domain, "track_parcel")`**,
   and only after `EVENT_HOMEASSISTANT_STARTED`: during startup the carrier may
   not have registered its service yet, which would read as "not installed".
