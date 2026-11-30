@@ -85,6 +85,12 @@ LOCALE = Locale(
         "parcel arrived at a carrier facility": ParcelStatus.IN_TRANSIT,
         "package left the courier facility": ParcelStatus.IN_TRANSIT,
         "package arrived at the final delivery station": ParcelStatus.IN_TRANSIT,
+        # amazon.com, a USPS parcel (#69).
+        "package left the shipper facility": ParcelStatus.IN_TRANSIT,
+        "package left an amazon facility": ParcelStatus.IN_TRANSIT,
+        "package arrived at a carrier facility": ParcelStatus.IN_TRANSIT,
+        "package being processed at carrier facility": ParcelStatus.IN_TRANSIT,
+        "package is out for delivery": ParcelStatus.OUT_FOR_DELIVERY,
         "out for delivery": ParcelStatus.OUT_FOR_DELIVERY,
         "delivered to customer": ParcelStatus.DELIVERED,
         "delivered to letterbox": ParcelStatus.DELIVERED,

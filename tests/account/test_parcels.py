@@ -58,6 +58,15 @@ from ..payloads import (
         ("Delivered to letterbox", ParcelStatus.DELIVERED),
         ("Package arrived at the final delivery station", ParcelStatus.IN_TRANSIT),
         ("  OUT FOR DELIVERY ", ParcelStatus.OUT_FOR_DELIVERY),
+        # en, amazon.com's timeline for a USPS parcel (#69)
+        ("Package left the shipper facility", ParcelStatus.IN_TRANSIT),
+        ("Package left an Amazon facility.", ParcelStatus.IN_TRANSIT),
+        ("Package arrived at a carrier facility.", ParcelStatus.IN_TRANSIT),
+        (
+            "Package being processed at carrier facility.",
+            ParcelStatus.IN_TRANSIT,
+        ),
+        ("Package is out for delivery.", ParcelStatus.OUT_FOR_DELIVERY),
         # nl, from an amazon.com.be tracking page
         ("Je pakket is aangekomen bij een Amazon-faciliteit", ParcelStatus.IN_TRANSIT),
         ("Je pakket heeft een Amazon-faciliteit verlaten", ParcelStatus.IN_TRANSIT),
