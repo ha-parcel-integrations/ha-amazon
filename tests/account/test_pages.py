@@ -449,6 +449,12 @@ def test_expedie_avec_amazon_names_amazon_logistics():
     assert info.carrier_code == "Amazon"
 
 
+def test_expedie_avec_la_poste_names_la_poste_whole():
+    # #74: a courier name of two words was cut to "La".
+    info = parse_track_page(track_page(carrier_header="Expédié avec La Poste"), TODAY)
+    assert info.carrier_code == "LA_POSTE"
+
+
 def test_intelcom_is_aliased_to_dragonfly():
     info = parse_track_page(track_page(carrier="Intelcom"), TODAY)
     assert info.carrier_code == "DRAGONFLY"

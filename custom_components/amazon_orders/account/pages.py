@@ -72,10 +72,24 @@ _CARRIER_RE = re.compile(DELIVERY_BY + r" ([A-Za-z0-9_]+)")
 # The header alone is matched in any case: amazon.de in English writes
 # "Delivery by Amazon" (#41). The whole page is not, so loose text such as
 # "delivery by Friday" never reads as a carrier.
-_HEADER_CARRIER_RE = re.compile(DELIVERY_BY + r" ([A-Za-z0-9_]+)", re.IGNORECASE)
+LA_POSTE = "LA_POSTE"
 # amazon.de names the courier plainly instead of by its internal code; so does
-# amazon.ca for its Intelcom brand, which the suite already tracks as DRAGONFLY.
-_CARRIER_ALIASES = {"DHL": "DHL_CONNECT", "Intelcom": "DRAGONFLY"}
+# amazon.ca for its Intelcom brand, which the suite already tracks as DRAGONFLY,
+# and amazon.fr for La Poste (#74).
+_CARRIER_ALIASES = {
+    "DHL": "DHL_CONNECT",
+    "Intelcom": "DRAGONFLY",
+    "La Poste": LA_POSTE,
+}
+# A plain name of more than one word would otherwise be cut at its first word.
+_HEADER_CARRIER_RE = re.compile(
+    DELIVERY_BY
+    + r" ("
+    + "".join(re.escape(name) + "|" for name in _CARRIER_ALIASES if " " in name)
+    + r"[A-Za-z0-9_]+)",
+    re.IGNORECASE,
+)
+_ALIASES_FOLDED = {name.lower(): code for name, code in _CARRIER_ALIASES.items()}
 _CARRIER_HEADER_RE = re.compile(
     r'(?:pt-delivery-card-wrapper"><div><h3|tracking-event-carrier-header">\s*<h2)'
     r"[^>]*>\s*([^<]*?)\s*</h[23]>"
@@ -112,7 +126,7 @@ _WINDOW_TOLERANCE = timedelta(hours=1)
 # A courier the page does not name: the Colissimo id shape, amazon.fr only.
 _LA_POSTE_ID_RE = re.compile(r"\d[A-Z]\d{11}")
 _LA_POSTE_STOREFRONTS = {"amazon.fr"}
-LA_POSTE_GUESS = "LA_POSTE"
+LA_POSTE_GUESS = LA_POSTE
 
 # Amazon Business: the orders page is an empty shell and the list comes from a
 # separate call, whose parameters the shell carries.
@@ -942,7 +956,7 @@ def parse_track_page(page: str, today: date, zone: tzinfo | None) -> TrackInfo:
         page_zone = None
     return TrackInfo(
         tracking_id=str(tracking_id) if tracking_id else None,
-        carrier_code=_CARRIER_ALIASES.get(carrier.group(1), carrier.group(1))
+        carrier_code=_ALIASES_FOLDED.get(carrier.group(1).lower(), carrier.group(1))
         if carrier
         else None,
         timezone=page_zone,
