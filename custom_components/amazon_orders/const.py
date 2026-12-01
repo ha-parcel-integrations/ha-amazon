@@ -144,6 +144,8 @@ DELIVERED_LOOKBACK_DAYS = 7
 REQUEST_PAUSE_SECONDS = 1.0
 # Amazon Business lists its orders page by page (23 cards, then 18, ...).
 MAX_BUSINESS_PAGES = 5
+# The consumer orders page shows about ten orders per page, newest first.
+MAX_ORDER_PAGES = 5
 
 # Delivered-parcels retention: keep delivered parcels visible for the last N
 # days, or keep only the N most recent — identical across the suite.

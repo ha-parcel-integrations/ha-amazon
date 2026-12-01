@@ -27,6 +27,7 @@ from yarl import URL
 from ..const import (
     DELIVERED_LOOKBACK_DAYS,
     MAX_BUSINESS_PAGES,
+    MAX_ORDER_PAGES,
     MAX_TRACK_LOADS,
     ORDERS_PATHS,
     REQUEST_PAUSE_SECONDS,
@@ -50,6 +51,7 @@ from .pages import (
     describe_page,
     is_csd_encrypted,
     is_track_page_path,
+    links_to_orders_page,
     live_token_rejected,
     looks_signed_out,
     page_timezone,
@@ -219,11 +221,13 @@ class AmazonClient:
                 failure = err
                 continue
             if tiles := parse_order_tiles(page, today):
-                return tiles
+                return await self._more_tiles(path, page, tiles, today, "")
             if is_csd_encrypted(page):
                 page = await self._fetch_page(f"{path}?{DISABLE_CSD_QUERY}")
                 if tiles := parse_order_tiles(page, today):
-                    return tiles
+                    return await self._more_tiles(
+                        path, page, tiles, today, f"&{DISABLE_CSD_QUERY}"
+                    )
             if parse_business_shell(page) is not None:
                 return await self._fetch_business_tiles(path, page, today)
             returned.append(describe_page(self._landed_on, page))
@@ -238,6 +242,51 @@ class AmazonClient:
             f" back: {'; '.join(returned)}.",
         )
         return []
+
+    async def _more_tiles(
+        self, path: str, page: str, tiles: list[OrderTile], today: date, extra: str
+    ) -> list[OrderTile]:
+        """Follow the orders page to its next pages while they can still matter.
+
+        Orders come newest first, so the walk ends at the first page holding
+        nothing open and nothing delivered within the lookback window.
+        """
+        if path != ORDERS_PATHS[0]:
+            return tiles
+        cutoff = today - timedelta(days=DELIVERED_LOOKBACK_DAYS)
+        seen = {tile.order_id for tile in tiles}
+        page_tiles = tiles
+        for page_number in range(1, MAX_ORDER_PAGES):
+            if not links_to_orders_page(page, page_number) or not any(
+                not tile.delivered
+                or not tile.delivered_on
+                or tile.delivered_on >= cutoff
+                for tile in page_tiles
+            ):
+                return tiles
+            try:
+                page = await self._fetch_page(f"{path}?page={page_number}{extra}")
+            except AmazonAuthError:
+                raise
+            except AmazonApiError as err:
+                if err.status_code in (429, 503):
+                    raise
+                return tiles
+            page_tiles = [
+                tile
+                for tile in parse_order_tiles(page, today)
+                if tile.order_id not in seen
+            ]
+            if not page_tiles:
+                return tiles
+            seen.update(tile.order_id for tile in page_tiles)
+            tiles = tiles + page_tiles
+        warn_once(
+            "order-pages-capped",
+            f"The Amazon orders list is longer than {MAX_ORDER_PAGES} pages;"
+            " older orders are not read.",
+        )
+        return tiles
 
     async def _fetch_business_tiles(
         self, path: str, shell: str, today: date

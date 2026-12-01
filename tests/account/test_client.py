@@ -912,6 +912,65 @@ async def test_shipments_that_left_the_orders_page_are_forgotten():
 # ---------------------------------------------------------------------------
 
 
+def _pagination(last: int, current: int) -> str:
+    links = "".join(
+        f'<li><a href="/your-orders/orders?timeFilter=year-2026&amp;page={n}&amp;ref_=x">{n + 1}</a></li>'
+        for n in range(last + 1)
+        if n != current
+    )
+    return f'<ul class="a-pagination">{links}</ul>'
+
+
+def _paged_session(*pages: list[str]) -> FakeSession:
+    session = _session()
+    for number, tiles in enumerate(pages):
+        fragment = "/your-orders/orders" + (f"?page={number}" if number else "")
+        body = orders_page(*tiles) + _pagination(len(pages) - 1, number)
+        session.add("GET", fragment, FakeResponse(200, body))
+    return session
+
+
+def _order(n: int, **kwargs) -> str:
+    return _active_tile(f"SHIP{n:07d}", order_id=f"000-{n:07d}-0000001", **kwargs)
+
+
+async def test_older_orders_are_read_from_the_next_orders_page():
+    session = _paged_session([_order(1), _order(2)], [_order(3)])
+    tiles = await _client(session)._fetch_tiles(date.today())
+
+    assert [t.shipment_id for t in tiles] == [
+        "SHIP0000001",
+        "SHIP0000002",
+        "SHIP0000003",
+    ]
+    assert any("page=1" in url for url in _gets(session))
+
+
+async def test_the_walk_stops_at_a_page_of_old_deliveries():
+    old = _delivered_tile("SHIPold0001", days_ago=30, order_id="000-0000001-0000001")
+    session = _paged_session([old], [_order(2)])
+    tiles = await _client(session)._fetch_tiles(date.today())
+
+    assert [t.shipment_id for t in tiles] == ["SHIPold0001"]
+    assert not any("page=1" in url for url in _gets(session))
+
+
+async def test_a_page_without_a_pagination_bar_is_the_only_page():
+    session = _session(_order(1))
+    tiles = await _client(session)._fetch_tiles(date.today())
+
+    assert len(tiles) == 1
+    assert not any("page=1" in url for url in _gets(session))
+
+
+async def test_orders_past_the_first_page_stay_listed():
+    session = _paged_session([_order(1)], [_order(2)])
+    session.add("GET", "pop?", FakeResponse(200, pop_page(None)))
+    records = await _client(session).async_get_parcels()
+
+    assert len(records) == 2
+
+
 async def test_legacy_history_page_is_the_fallback_for_a_missing_orders_page():
     session = _session(orders_status=404)
     session.add(

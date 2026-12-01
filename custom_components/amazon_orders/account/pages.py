@@ -336,6 +336,14 @@ def _resolve_day_month(
     return found
 
 
+_ORDERS_PAGE_LINK_RE = re.compile(r'href="[^"]*?[?&](?:amp;)?page=(\d+)')
+
+
+def links_to_orders_page(page: str, number: int) -> bool:
+    """Whether the pagination bar of an orders page links to page ``number``."""
+    return any(int(found) == number for found in _ORDERS_PAGE_LINK_RE.findall(page))
+
+
 def parse_order_tiles(page: str, today: date) -> list[OrderTile]:
     """Return every order line found on an orders page, in page order."""
     matches = list(_TILE_RE.finditer(page))
