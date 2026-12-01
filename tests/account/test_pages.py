@@ -953,6 +953,34 @@ def test_delivery_window_from_the_promise_and_its_countdown():
     )
 
 
+def test_a_window_naming_its_day_does_not_depend_on_the_countdown():
+    # #77: the prediction ended at 16:07, inside "13:15 - 17:15".
+    state = {
+        **FR_STATE,
+        "promise": {"promiseMessage": "Arrive aujourd\u2019hui 13:15 - 17:15"},
+        "timeUntilPredictedDeliveryWindowEnd": 5_500_624,
+    }
+    read_at = datetime(2026, 12, 1, 13, 35, 58, tzinfo=timezone.utc)
+    assert delivery_window(state, read_at) == (
+        "2026-12-01T13:15:00+01:00",
+        "2026-12-01T17:15:00+01:00",
+    )
+
+
+def test_a_window_naming_its_day_is_read_as_written():
+    # #77: "today 13:15 - 17:15", whatever end the countdown predicts.
+    state = {
+        **FR_STATE,
+        "promise": {"promiseMessage": "Arrive aujourd\u2019hui 13:15 - 17:15"},
+        "timeUntilPredictedDeliveryWindowEnd": 5_500_624,
+    }
+    read_at = datetime(2026, 12, 1, 13, 35, 58, tzinfo=timezone.utc)
+    assert delivery_window(state, read_at) == (
+        "2026-12-01T13:15:00+01:00",
+        "2026-12-01T17:15:00+01:00",
+    )
+
+
 @pytest.mark.parametrize(
     "message",
     [
@@ -978,18 +1006,6 @@ def test_delivery_window_written_in_hours():
     )
 
 
-@pytest.mark.parametrize("countdown", [None, True])
-def test_a_window_without_its_countdown_is_reported_once(countdown, caplog):
-    state = {
-        **FR_STATE,
-        "promise": {"promiseMessage": "Zustellung Freitag 17h - 19h"},
-        "timeUntilPredictedDeliveryWindowEnd": countdown,
-    }
-    assert delivery_window(state, READ_AT) is None
-    assert delivery_window(state, READ_AT) is None
-    assert caplog.text.count('"Zustellung Freitag #h - #h" without the countdown') == 1
-
-
 @pytest.mark.parametrize(
     ("message", "expected"),
     [
@@ -1005,6 +1021,33 @@ def test_a_window_without_its_countdown_is_reported_once(countdown, caplog):
         (
             "Zustellung morgen 14h - 16h30",
             ("2026-10-25T14:00:00+01:00", "2026-10-25T16:30:00+01:00"),
+        ),
+        # A weekday: the next such day.
+        (
+            "Zustellung Freitag 17h - 19h",
+            ("2026-10-30T17:00:00+01:00", "2026-10-30T19:00:00+01:00"),
+        ),
+        # Any language's weekday or "tomorrow" word, in any phrasing.
+        (
+            "Arrive demain 13:15 - 17:15",
+            ("2026-10-25T13:15:00+01:00", "2026-10-25T17:15:00+01:00"),
+        ),
+        (
+            "Arrive vendredi 13:15 - 17:15",
+            ("2026-10-30T13:15:00+01:00", "2026-10-30T17:15:00+01:00"),
+        ),
+        (
+            "Llega el lunes de 14:00 - 16:00",
+            ("2026-10-26T14:00:00+01:00", "2026-10-26T16:00:00+01:00"),
+        ),
+        (
+            "Consegna domani 9:00 - 13:00",
+            ("2026-10-25T09:00:00+01:00", "2026-10-25T13:00:00+01:00"),
+        ),
+        # No day word: today.
+        (
+            "Between 3 pm - 6 pm",
+            ("2026-10-24T15:00:00+02:00", "2026-10-24T18:00:00+02:00"),
         ),
         # #39: amazon.de in English, bare hours.
         (
@@ -1034,7 +1077,7 @@ def test_a_window_without_its_countdown_is_reported_once(countdown, caplog):
         ),
     ],
 )
-def test_a_window_without_its_countdown_takes_the_day_it_names(message, expected):
+def test_a_window_takes_the_day_it_names_else_today(message, expected):
     state = {
         "timezone": "Europe/Berlin",
         "promise": {"promiseMessage": message},
@@ -1048,7 +1091,7 @@ def test_a_reversed_window_naming_its_day_is_reported(caplog):
         "promise": {"promiseMessage": "Ankunft heute 13h - 7h"},
     }
     assert delivery_window(state, READ_AT) is None
-    assert "without the countdown" in caplog.text
+    assert "in a shape we could not read" in caplog.text
 
 
 @pytest.mark.parametrize(
@@ -1074,9 +1117,6 @@ def test_delivery_window_needs_the_countdown_and_a_zone(state, caplog):
 @pytest.mark.parametrize(
     "message",
     [
-        "Arrive aujourd'hui",
-        # Times that do not end where the countdown says.
-        "Arrive aujourd'hui dans la tranche horaire suivante : 16:00 - 18:00",
         "Arrive aujourd'hui dans la tranche horaire suivante : 16:30 - 14:00",
     ],
 )
@@ -1491,17 +1531,15 @@ def test_a_timed_arriving_line_gives_its_window(text, expected, caplog):
     assert caplog.text == ""
 
 
-def test_a_timed_arriving_line_defers_to_the_tracking_page_promise():
-    # The page's own promise was read and dropped; the order line only gives
-    # the day, never the times the page could not confirm.
+def test_a_timed_arriving_line_takes_its_times_from_the_tracking_page_promise():
     track = parse_track_page(
         track_page(milestone="SHIPPED", timezone="Europe/Berlin"), TODAY
     )
-    track.state["promise"] = {"promiseMessage": "Arriving today 6 pm – 10 pm"}
+    track.state["promise"] = {"promiseMessage": "Between 6 pm – 10 pm"}
     track.state["timeUntilPredictedDeliveryWindowEnd"] = 1_000
     parcel = _arrival_record("Arriving today 6 pm – 10 pm", track)
-    assert parcel["planned_from"] == "2026-11-19T00:00:00+01:00"
-    assert parcel["planned_to"] == "2026-11-19T23:59:59+01:00"
+    assert parcel["planned_from"] == "2026-11-19T18:00:00+01:00"
+    assert parcel["planned_to"] == "2026-11-19T22:00:00+01:00"
 
 
 def test_an_unread_arriving_line_warns_once(caplog):
@@ -1671,14 +1709,14 @@ def test_an_unreadable_overnight_line_warns_once(caplog):
     assert caplog.text.count('"Arriving overnight soon", in wording') == 1
 
 
-def test_an_overnight_line_defers_to_the_tracking_page_promise():
+def test_an_overnight_line_takes_its_window_from_the_tracking_page_promise():
     track = parse_track_page(
         track_page(milestone="SHIPPED", timezone="Europe/Berlin"), TODAY
     )
     track.state["promise"] = {"promiseMessage": "Arriving overnight 1 AM – 6 AM"}
     track.state["timeUntilPredictedDeliveryWindowEnd"] = 1_000
     parcel = _arrival_record("Arriving overnight 1 AM – 6 AM", track)
-    assert parcel["planned_from"] is None
+    assert parcel["planned_from"] is not None
 
 
 def test_an_overnight_promise_needs_no_countdown(caplog):

@@ -212,16 +212,23 @@ the structured state a response carries over anything meant for display.
   `account/parcels.py` keep the predicted window and empty it once delivered;
   `next_delivery` skips a parcel whose window has ended.
 - **Delivery window** only when the tracking page predicts one: the times come
-  from the promise text, the day from the countdown to the window's end, and the
-  two must agree within an hour or the window is dropped with a one-shot
-  warning. Never on a delivered parcel. The countdown is seen on amazon.fr; amazon.de's
+  from the promise text, the day from the day word it carries (`today`,
+  `tomorrow`, a weekday: the next such day, today included; any language's
+  weekday or tomorrow word anywhere in the text counts, plus the
+  per-language `window_day` patterns), else **today** (maintainer decision,
+  #77). The countdown
+  (`timeUntilPredictedDeliveryWindowEnd`) is not read: Amazon's predicted end
+  can fall well inside the announced window. So a day word a
+  language has no word for (`upcoming_weekdays`, `tomorrow`) is silently read
+  as today: add the word. The fr, es, it, pl and sv weekdays and the fr, it,
+  pl, sv "tomorrow" are plain vocabulary, not yet seen on a real Amazon line. Times that cannot be read (a reversed window) warn once.
+  Never on a delivered parcel. amazon.de's
   promise reads "Zustellung heute 17h - 19h" (#24), so the `17h`/`17h30` shape
-  is read too, as are bare 12-hour hours (`3 pm - 6 pm`, #39). amazon.de
-  sends no countdown (#24, #37), in English either (#39): a window without
-  one takes its day from the message's own `Ankunft`/`Zustellung` +
-  `heute`/`morgen`, `[Now] arriving` + `today`/`tomorrow`, or amazon.nl's
-  rescheduled `Bezorging nu op <weekday>` (the next such day, today included) and `Bezorging` + `vandaag`/`morgen`, in the page's zone; one naming no such day warns once
-  instead of being dropped silently.
+  is read too, as are bare 12-hour hours (`3 pm - 6 pm`, #39), and amazon.fr's
+  "Arrive aujourd’hui 13:15 - 17:15" (#77). Day words: `Ankunft`/`Zustellung` +
+  `heute`/`morgen`/a weekday, `[Now] arriving` + `today`/`tomorrow`, amazon.fr's
+  `Arrive aujourd’hui`, or amazon.nl's
+  rescheduled `Bezorging nu op <weekday>` and `Bezorging` + `vandaag`/`morgen`, in the page's zone.
   Fallback: an order line naming only a day (`Arriving tomorrow`, `today`,
   `Arriving Oct 27`, `Oct 27-29`, `Oct 30-Nov 2`, day first as amazon.de
   writes in English, `Arriving 20 November`, `3-5 November`,

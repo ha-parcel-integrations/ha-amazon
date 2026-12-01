@@ -115,14 +115,13 @@ _POD_REGION_RE = re.compile(
 _POD_IMG_RE = re.compile(r"<img\b[^>]*>", re.S)
 _POD_SRC_RE = re.compile(r'\b(data-src|src)="([^"]+)"')
 
-# "14:00 - 16:30" in the promise message, with the countdown to its end.
+# "14:00 - 16:30" in the promise message.
 # "14:00 - 16:30", "2:00 PM - 4:30 PM", and amazon.de's "17h - 19h".
 _WINDOW_TIME = (
     r"\d{1,2}:\d{2}(?:\s*[AaPp][Mm])?|\d{1,2}\s*[AaPp][Mm]|\d{1,2}h(?:\d{2})?"
 )
+_DAY_WORD_RE = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)?")
 _WINDOW_RE = re.compile(rf"({_WINDOW_TIME})\s*[-–]\s*({_WINDOW_TIME})")
-_WINDOW_END_KEY = "timeUntilPredictedDeliveryWindowEnd"
-_WINDOW_TOLERANCE = timedelta(hours=1)
 # A courier the page does not name: the Colissimo id shape, amazon.fr only.
 _LA_POSTE_ID_RE = re.compile(r"\d[A-Z]\d{11}")
 _LA_POSTE_STOREFRONTS = {"amazon.fr"}
@@ -734,17 +733,28 @@ def arrival_days(text: str | None, today: date) -> tuple[date, date] | None:
 
 
 def _named_day(text: str, today: date) -> date | None:
-    """Return the day a timed text names: today, tomorrow, or a weekday."""
+    """Return the day a timed text names: today, tomorrow, or a weekday.
+
+    A language's own pattern first; failing that, any weekday or "tomorrow"
+    word of any language the text contains, so a language need not list every
+    phrasing of a day it already has the words for.
+    """
     match = next((m for p in WINDOW_DAY_PATTERNS if (m := p.match(text))), None)
-    if match is None:
-        return None
-    groups = match.groupdict()
-    if groups.get("weekday"):
-        number = UPCOMING_WEEKDAYS.get(groups["weekday"].lower())
-        if number is None:
-            return None
-        return today + timedelta(days=(number - today.weekday()) % 7)
-    return today + timedelta(days=match["rel"].lower() in TOMORROW_WORDS)
+    if match is not None:
+        groups = match.groupdict()
+        if groups.get("weekday"):
+            number = UPCOMING_WEEKDAYS.get(groups["weekday"].lower())
+            if number is None:
+                return None
+            return today + timedelta(days=(number - today.weekday()) % 7)
+        return today + timedelta(days=match["rel"].lower() in TOMORROW_WORDS)
+    words = _DAY_WORD_RE.findall(text.lower().replace("\u2019", "'"))
+    for word in words:
+        if (number := UPCOMING_WEEKDAYS.get(word)) is not None:
+            return today + timedelta(days=(number - today.weekday()) % 7)
+    if any(word in TOMORROW_WORDS for word in words):
+        return today + timedelta(days=1)
+    return None
 
 
 def _overnight(text: str, read_at: datetime, zone: tzinfo) -> tuple[str, str] | None:
@@ -1054,40 +1064,19 @@ def delivery_window(
 ) -> tuple[str, str] | None:
     """Return the predicted delivery window from a tracking page's state.
 
-    The message names only the times, in the account's language; the countdown
-    to the window's end says which day they fall on and confirms the reading.
+    The message gives the times in the account's language, with the day when
+    it names one (today, tomorrow, a weekday); without one the window is today's.
     """
-    countdown = state.get(_WINDOW_END_KEY)
     message = _promise_message(state)
     match = _WINDOW_RE.search(message) if message else None
-    if zone is None:
+    if zone is None or match is None:
         return None
-    if not isinstance(countdown, int) or isinstance(countdown, bool):
-        if message and (overnight := _overnight(message, read_at, zone)):
-            return overnight
-        day = _named_day(message, read_at.astimezone(zone).date())
-        if match and day is not None and (window := _times_on(message, day, zone)):
-            return window
-        if match:
-            warn_once(
-                f"delivery-window-day={_mask(message)}",
-                f'Amazon announced the delivery window "{_mask(message)}" without'
-                " the countdown that says which day it falls on, so it is left"
-                " out; please share it.",
-            )
-        return None
-    start = _parse_time(match.group(1)) if match else None
-    end = _parse_time(match.group(2)) if match else None
-    expected_end = (read_at + timedelta(milliseconds=countdown)).astimezone(zone)
-    if start is not None and end is not None:
-        day = expected_end.date()
-        window_from = datetime.combine(day, start, tzinfo=zone)
-        window_to = datetime.combine(day, end, tzinfo=zone)
-        if (
-            window_from < window_to
-            and abs(window_to - expected_end) <= _WINDOW_TOLERANCE
-        ):
-            return window_from.isoformat(), window_to.isoformat()
+    if overnight := _overnight(message, read_at, zone):
+        return overnight
+    today = read_at.astimezone(zone).date()
+    day = _named_day(message, today) or today
+    if window := _times_on(message, day, zone):
+        return window
     warn_once(
         f"delivery-window={_mask(message)}",
         f'Amazon announced the delivery window "{_mask(message)}" in a'

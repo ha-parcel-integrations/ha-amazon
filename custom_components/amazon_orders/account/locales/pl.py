@@ -28,5 +28,15 @@ LOCALE = Locale(
         "grudnia": 12,
     },
     today=("dzisiaj",),
+    tomorrow=("jutro",),
+    upcoming_weekdays=(
+        "poniedziałek",
+        "wtorek",
+        "środa",
+        "czwartek",
+        "piątek",
+        "sobota",
+        "niedziela",
+    ),
     yesterday=("wczoraj",),
 )

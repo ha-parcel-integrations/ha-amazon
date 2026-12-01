@@ -44,6 +44,16 @@ LOCALE = Locale(
         "déc": 12,
     },
     today=("aujourd'hui",),
+    tomorrow=("demain",),
+    upcoming_weekdays=(
+        "lundi",
+        "mardi",
+        "mercredi",
+        "jeudi",
+        "vendredi",
+        "samedi",
+        "dimanche",
+    ),
     yesterday=("hier",),
     # "Livré jeudi", within the past week.
     past_weekdays=(
@@ -59,6 +69,8 @@ LOCALE = Locale(
     delivery_by=("Livraison par", "Expédié avec"),
     tracking_id_labels=("Numéro de suivi",),
     collected=("prélevé",),
+    # "Arrive aujourd’hui 13:15 - 17:15" (#77): the message names the day.
+    window_day=(r"arrive\s+(?P<rel>aujourd['’]hui)\b",),
     unnamed_carrier_headers=("informations sur la livraison",),
     # "5 livraisons avant la vôtre." (amazon.fr); the singular is plausible.
     stops_away=("livraisons avant la vôtre", "livraison avant la vôtre"),
