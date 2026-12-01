@@ -946,24 +946,10 @@ FR_STATE = {
 }
 
 
-def test_delivery_window_from_the_promise_and_its_countdown():
+def test_delivery_window_from_the_promise():
     assert delivery_window(FR_STATE, READ_AT) == (
         "2026-10-24T14:00:00+02:00",
         "2026-10-24T16:30:00+02:00",
-    )
-
-
-def test_a_window_naming_its_day_does_not_depend_on_the_countdown():
-    # #77: the prediction ended at 16:07, inside "13:15 - 17:15".
-    state = {
-        **FR_STATE,
-        "promise": {"promiseMessage": "Arrive aujourd\u2019hui 13:15 - 17:15"},
-        "timeUntilPredictedDeliveryWindowEnd": 5_500_624,
-    }
-    read_at = datetime(2026, 12, 1, 13, 35, 58, tzinfo=timezone.utc)
-    assert delivery_window(state, read_at) == (
-        "2026-12-01T13:15:00+01:00",
-        "2026-12-01T17:15:00+01:00",
     )
 
 
@@ -1044,6 +1030,23 @@ def test_delivery_window_written_in_hours():
             "Consegna domani 9:00 - 13:00",
             ("2026-10-25T09:00:00+01:00", "2026-10-25T13:00:00+01:00"),
         ),
+        # The first day word decides, wherever the others sit.
+        (
+            "Llega hoy por la mañana 9:00 - 13:00",
+            ("2026-10-24T09:00:00+02:00", "2026-10-24T13:00:00+02:00"),
+        ),
+        (
+            "Llega mañana por la mañana 9:00 - 13:00",
+            ("2026-10-25T09:00:00+01:00", "2026-10-25T13:00:00+01:00"),
+        ),
+        (
+            "Consegna oggi 9:00 - 13:00, non domani",
+            ("2026-10-24T09:00:00+02:00", "2026-10-24T13:00:00+02:00"),
+        ),
+        (
+            "Delivery today 9 am - 1 pm, Friday deliveries may vary",
+            ("2026-10-24T09:00:00+02:00", "2026-10-24T13:00:00+02:00"),
+        ),
         # No day word: today.
         (
             "Between 3 pm - 6 pm",
@@ -1109,7 +1112,13 @@ def test_a_reversed_window_naming_its_day_is_reported(caplog):
         },
     ],
 )
-def test_delivery_window_needs_the_countdown_and_a_zone(state, caplog):
+def test_delivery_window_needs_times_and_a_zone(state, caplog):
+    assert delivery_window(state, READ_AT) is None
+    assert caplog.text == ""
+
+
+def test_a_promise_without_times_has_no_window(caplog):
+    state = {**FR_STATE, "promise": {"promiseMessage": "Arrive aujourd'hui"}}
     assert delivery_window(state, READ_AT) is None
     assert caplog.text == ""
 
@@ -1535,6 +1544,7 @@ def test_a_timed_arriving_line_takes_its_times_from_the_tracking_page_promise():
     track = parse_track_page(
         track_page(milestone="SHIPPED", timezone="Europe/Berlin"), TODAY
     )
+    # No day word in the promise: today.
     track.state["promise"] = {"promiseMessage": "Between 6 pm – 10 pm"}
     track.state["timeUntilPredictedDeliveryWindowEnd"] = 1_000
     parcel = _arrival_record("Arriving today 6 pm – 10 pm", track)
@@ -1716,7 +1726,8 @@ def test_an_overnight_line_takes_its_window_from_the_tracking_page_promise():
     track.state["promise"] = {"promiseMessage": "Arriving overnight 1 AM – 6 AM"}
     track.state["timeUntilPredictedDeliveryWindowEnd"] = 1_000
     parcel = _arrival_record("Arriving overnight 1 AM – 6 AM", track)
-    assert parcel["planned_from"] is not None
+    assert parcel["planned_from"] == "2026-11-20T01:00:00+01:00"
+    assert parcel["planned_to"] == "2026-11-20T06:00:00+01:00"
 
 
 def test_an_overnight_promise_needs_no_countdown(caplog):

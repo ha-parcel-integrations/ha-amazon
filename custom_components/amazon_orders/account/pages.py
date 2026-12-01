@@ -16,7 +16,7 @@ from datetime import UTC, date, datetime, time, timedelta, tzinfo
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
-from ..const import ParcelStatus
+from ..const import ORDERS_PATHS, ParcelStatus
 from .locales import (
     ARRIVAL_LEADS,
     ARRIVAL_PATTERNS,
@@ -338,12 +338,22 @@ def _resolve_day_month(
     return found
 
 
-_ORDERS_PAGE_LINK_RE = re.compile(r'href="[^"]*?[?&](?:amp;)?page=(\d+)')
+_PAGINATION_RE = re.compile(r"<ul[^>]*\ba-pagination\b[^>]*>(.*?)</ul>", re.S)
+_HREF_RE = re.compile(r'href="([^"]+)"')
 
 
-def links_to_orders_page(page: str, number: int) -> bool:
-    """Whether the pagination bar of an orders page links to page ``number``."""
-    return any(int(found) == number for found in _ORDERS_PAGE_LINK_RE.findall(page))
+def orders_page_link(page: str, number: int) -> str | None:
+    """Return the pagination bar's own link to page ``number`` of the orders list."""
+    bar = _PAGINATION_RE.search(page)
+    if bar is None:
+        return None
+    for raw in _HREF_RE.findall(bar.group(1)):
+        link = urlparse(html.unescape(raw))
+        if link.path == ORDERS_PATHS[0] and parse_qs(link.query).get("page") == [
+            str(number)
+        ]:
+            return f"{link.path}?{link.query}"
+    return None
 
 
 def parse_order_tiles(page: str, today: date) -> list[OrderTile]:
@@ -738,9 +748,9 @@ def arrival_days(text: str | None, today: date) -> tuple[date, date] | None:
 def _named_day(text: str, today: date) -> date | None:
     """Return the day a timed text names: today, tomorrow, or a weekday.
 
-    A language's own pattern first; failing that, any weekday or "tomorrow"
-    word of any language the text contains, so a language need not list every
-    phrasing of a day it already has the words for.
+    A language's own pattern first; failing that, the first day word of any
+    language in the text (today, a weekday, tomorrow), so a language need not
+    list every phrasing of a day it already has the words for.
     """
     match = next((m for p in WINDOW_DAY_PATTERNS if (m := p.match(text))), None)
     if match is not None:
@@ -752,11 +762,14 @@ def _named_day(text: str, today: date) -> date | None:
             return today + timedelta(days=(number - today.weekday()) % 7)
         return today + timedelta(days=match["rel"].lower() in TOMORROW_WORDS)
     words = _DAY_WORD_RE.findall(text.lower().replace("\u2019", "'"))
-    for word in words:
+    for position, word in enumerate(words):
+        if word in TODAY_WORDS:
+            return today
         if (number := UPCOMING_WEEKDAYS.get(word)) is not None:
             return today + timedelta(days=(number - today.weekday()) % 7)
-    if any(word in TOMORROW_WORDS for word in words):
-        return today + timedelta(days=1)
+        # Spanish "la mañana" is the morning, not tomorrow.
+        if word in TOMORROW_WORDS and words[position - 1 : position] != ["la"]:
+            return today + timedelta(days=1)
     return None
 
 

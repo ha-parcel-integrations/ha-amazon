@@ -83,6 +83,17 @@ the structured state a response carries over anything meant for display.
   readable, so a page without order lines that carries the marker is fetched
   once more that way. `describe_page` reports `encrypted yes` when even that
   stayed encrypted.
+- **The consumer orders list is read page by page** (#79): `page=0` is the
+  first, so later pages are `?page=N`. The client follows the **pagination
+  bar's own link** to page N (`orders_page_link`: only inside `a-pagination`,
+  only the orders path, so its `timeFilter` is kept) and reads the same page
+  again without the script when the list is encrypted. It stops at a page
+  with nothing open and nothing delivered within `DELIVERED_LOOKBACK_DAYS`, at
+  a page adding no new order, and at `MAX_ORDER_PAGES` (one-shot warning only
+  when a further page exists); a failed later page keeps what was read, a
+  429/503 or a refused session fails the poll. Only amazon.nl's bar has been
+  seen; a storefront paginating another way is read as one page. An old line
+  whose wording or date can't be read keeps the walk going to the cap.
 - **`raw.stops_away` comes from the live map's callout** (`mapTracking.calloutMessage`,
   confirmed on amazon.de by #24's reporter, 2026-11-09): text only, so it is
   parsed from "N Stopps entfernt", "N stops away" (the English wording is
@@ -213,10 +224,10 @@ the structured state a response carries over anything meant for display.
   `next_delivery` skips a parcel whose window has ended.
 - **Delivery window** only when the tracking page predicts one: the times come
   from the promise text, the day from the day word it carries (`today`,
-  `tomorrow`, a weekday: the next such day, today included; any language's
-  weekday or tomorrow word anywhere in the text counts, plus the
-  per-language `window_day` patterns), else **today** (maintainer decision,
-  #77). The countdown
+  `tomorrow`, a weekday: the next such day, today included; the first
+  today, weekday or tomorrow word of any language in the text decides, after
+  the per-language `window_day` patterns; Spanish `la mañana` is the morning,
+  not tomorrow), else **today** (maintainer decision, #77). The countdown
   (`timeUntilPredictedDeliveryWindowEnd`) is not read: Amazon's predicted end
   can fall well inside the announced window. So a day word a
   language has no word for (`upcoming_weekdays`, `tomorrow`) is silently read
@@ -245,11 +256,10 @@ the structured state a response carries over anything meant for display.
   whole-day window, 00:00 to 23:59:59 in the page's zone, else the HA zone
   `read_at` carries; the calendar shows it as an all-day event (#43). The timed window wins when both exist. A timed order
   line (`Arriving today 6 pm – 10 pm`, #40) gives its times only when the
-  tracking page carries no promise of its own, so a window the countdown
-  check dropped never returns through the order line; otherwise, or when
+  tracking page carries no promise of its own; otherwise, or when
   the times are unreadable, it gives the day its `window_day` word names.
   An overnight window (`Arriving overnight 1 AM – 6 AM`, amazon.com, #62,
-  in the order line and the promise alike, with no countdown) is the next
+  in the order line and the promise alike) is the next
   one whose end is still ahead of the read, so a window read at 07:00 is the
   coming night's; it starts the evening before when it spans midnight. The
   order line's overnight times follow the same promise rule as any timed

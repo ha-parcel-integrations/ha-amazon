@@ -15,6 +15,7 @@ from custom_components.amazon_orders.account.errors import (
 )
 from custom_components.amazon_orders.account.pages import business_cards_found
 from custom_components.amazon_orders.account.parcels import normalize_parcel
+from custom_components.amazon_orders.const import MAX_ORDER_PAGES
 
 from ..fakes import FakeResponse, FakeSession
 from ..payloads import (
@@ -924,7 +925,7 @@ def _pagination(last: int, current: int) -> str:
 def _paged_session(*pages: list[str]) -> FakeSession:
     session = _session()
     for number, tiles in enumerate(pages):
-        fragment = "/your-orders/orders" + (f"?page={number}" if number else "")
+        fragment = f"page={number}&" if number else "/your-orders/orders"
         body = orders_page(*tiles) + _pagination(len(pages) - 1, number)
         session.add("GET", fragment, FakeResponse(200, body))
     return session
@@ -1740,3 +1741,90 @@ async def test_a_page_without_order_lines_counts_its_structure_not_its_ids(caplo
 
     assert "tracking links 1, order ids 1, yohtmlc 1, scripts 1" in caplog.text
     assert "111-2222222-3333333" not in caplog.text
+
+
+def _many_pages(count: int) -> FakeSession:
+    return _paged_session(*([_order(n)] for n in range(1, count + 1)))
+
+
+async def test_a_later_page_refused_for_rate_limiting_fails_the_poll():
+    session = _paged_session([_order(1)], [_order(2)])
+    session.add("GET", "page=1&", FakeResponse(429, ""))
+    with pytest.raises(AmazonApiError) as excinfo:
+        await _client(session)._fetch_tiles(date.today())
+    assert excinfo.value.status_code == 429
+
+
+async def test_a_later_page_asking_for_sign_in_raises_reauth():
+    session = _paged_session([_order(1)], [_order(2)])
+    session.add(
+        "GET",
+        "page=1&",
+        FakeResponse(200, "<html></html>", url="https://www.amazon.nl/ap/signin"),
+    )
+    with pytest.raises(AmazonAuthError):
+        await _client(session)._fetch_tiles(date.today())
+
+
+async def test_a_later_page_that_fails_keeps_what_was_read():
+    session = _paged_session([_order(1)], [_order(2)])
+    session.add("GET", "page=1&", FakeResponse(500, ""))
+    tiles = await _client(session)._fetch_tiles(date.today())
+    assert [t.shipment_id for t in tiles] == ["SHIP0000001"]
+
+
+async def test_a_page_repeating_the_first_adds_nothing():
+    first = [_order(1)]
+    session = _paged_session(first, first)
+    tiles = await _client(session)._fetch_tiles(date.today())
+    assert [t.shipment_id for t in tiles] == ["SHIP0000001"]
+    assert len([u for u in _gets(session) if "page=1&" in u]) == 1
+
+
+async def test_the_walk_is_capped_and_says_so(caplog):
+    session = _many_pages(MAX_ORDER_PAGES + 2)
+    tiles = await _client(session)._fetch_tiles(date.today())
+    assert len(tiles) == MAX_ORDER_PAGES
+    assert not any(f"page={MAX_ORDER_PAGES}&" in url for url in _gets(session))
+    assert f"longer than {MAX_ORDER_PAGES} pages" in caplog.text
+
+
+async def test_a_list_of_exactly_the_cap_does_not_warn(caplog):
+    tiles = await _client(_many_pages(MAX_ORDER_PAGES))._fetch_tiles(date.today())
+    assert len(tiles) == MAX_ORDER_PAGES
+    assert "pages;" not in caplog.text
+
+
+async def test_the_next_pages_of_an_encrypted_list_are_read_without_the_script():
+    session = _session()
+    session.add(
+        "GET",
+        "/your-orders/orders",
+        FakeResponse(200, '<div class="csd-encrypted-sensitive">x</div>'),
+    )
+    session.add(
+        "GET",
+        "disableCsd=no-js",
+        FakeResponse(200, orders_page(_order(1)) + _pagination(1, 0)),
+    )
+    session.add(
+        "GET",
+        "page=1&",
+        FakeResponse(200, orders_page(_order(2)) + _pagination(1, 1)),
+    )
+    tiles = await _client(session)._fetch_tiles(date.today())
+    assert len(tiles) == 2
+    assert any("page=1&" in u and "disableCsd=no-js" in u for u in _gets(session))
+
+
+async def test_only_the_pagination_bar_and_the_orders_list_are_followed():
+    page = (
+        orders_page(_order(1))
+        + '<a href="/your-orders/orders?page=1&amp;ref_=x">menu</a>'
+        + '<ul class="a-pagination"><li><a href="/other?page=1">2</a></li></ul>'
+    )
+    session = _session()
+    session.add("GET", "/your-orders/orders", FakeResponse(200, page))
+    tiles = await _client(session)._fetch_tiles(date.today())
+    assert len(tiles) == 1
+    assert not any("page=1" in url for url in _gets(session))

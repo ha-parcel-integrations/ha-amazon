@@ -51,9 +51,9 @@ from .pages import (
     describe_page,
     is_csd_encrypted,
     is_track_page_path,
-    links_to_orders_page,
     live_token_rejected,
     looks_signed_out,
+    orders_page_link,
     page_timezone,
     parse_business_cards,
     parse_business_shell,
@@ -256,16 +256,24 @@ class AmazonClient:
         cutoff = today - timedelta(days=DELIVERED_LOOKBACK_DAYS)
         seen = {tile.order_id for tile in tiles}
         page_tiles = tiles
-        for page_number in range(1, MAX_ORDER_PAGES):
-            if not links_to_orders_page(page, page_number) or not any(
+        for page_number in range(1, MAX_ORDER_PAGES + 1):
+            link = orders_page_link(page, page_number)
+            if link is None or not any(
                 not tile.delivered
                 or not tile.delivered_on
                 or tile.delivered_on >= cutoff
                 for tile in page_tiles
             ):
                 return tiles
+            if page_number == MAX_ORDER_PAGES:
+                warn_once(
+                    "order-pages-capped",
+                    f"The Amazon orders list is longer than {MAX_ORDER_PAGES} pages;"
+                    " older orders are not read.",
+                )
+                return tiles
             try:
-                page = await self._fetch_page(f"{path}?page={page_number}{extra}")
+                page = await self._fetch_page(f"{link}{extra}")
             except AmazonAuthError:
                 raise
             except AmazonApiError as err:
@@ -281,11 +289,6 @@ class AmazonClient:
                 return tiles
             seen.update(tile.order_id for tile in page_tiles)
             tiles = tiles + page_tiles
-        warn_once(
-            "order-pages-capped",
-            f"The Amazon orders list is longer than {MAX_ORDER_PAGES} pages;"
-            " older orders are not read.",
-        )
         return tiles
 
     async def _fetch_business_tiles(
