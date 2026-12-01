@@ -292,7 +292,10 @@ def describe_page(path: str, page: str) -> str:
         f" item-card {page.count('item-card')}, order-card {page.count('order-card')},"
         f" captcha {'yes' if 'captcha' in page.lower() else 'no'},"
         f" Business {'yes' if 'yourOrdersStateData' in page else 'no'},"
-        f" encrypted {'yes' if is_csd_encrypted(page) else 'no'}"
+        f" encrypted {'yes' if is_csd_encrypted(page) else 'no'},"
+        f" tracking links {page.count('/progress-tracker/package')},"
+        f" order ids {len(set(_ORDER_ID_RE.findall(page)))},"
+        f" yohtmlc {page.count('yohtmlc')}, scripts {page.lower().count('<script')}"
     )
 
 

@@ -1189,6 +1189,7 @@ async def test_the_warning_says_what_kind_of_page_came_back(caplog):
 
     assert '/errors/validateCaptcha: title "Bot & check #"' in caplog.text
     assert "captcha yes, Business no, encrypted no" in caplog.text
+    assert "tracking links 0, order ids 0, yohtmlc 0, scripts 0" in caplog.text
     # The fallback path is reported too.
     assert 'title ""' in caplog.text
 
@@ -1724,3 +1725,18 @@ async def test_a_remembered_item_page_is_dropped_once_a_sibling_ships():
     records = await client.async_get_parcels()
     unshipped = next(r for r in records if r["shipment_id"].endswith("lineitem0002"))
     assert unshipped["track_path"] is None
+
+
+async def test_a_page_without_order_lines_counts_its_structure_not_its_ids(caplog):
+    page = (
+        "<html><title>Orders</title><script></script>"
+        '<a href="/progress-tracker/package?orderId=111-2222222-3333333">x</a>'
+        '<div class="yohtmlc-order-id">111-2222222-3333333</div></html>'
+    )
+    session = _session()
+    session.add("GET", "/your-orders/orders", FakeResponse(200, page))
+
+    await _client(session).async_get_parcels()
+
+    assert "tracking links 1, order ids 1, yohtmlc 1, scripts 1" in caplog.text
+    assert "111-2222222-3333333" not in caplog.text
