@@ -59,6 +59,7 @@ Built on the [ha-parcel-integrations](https://ha-parcel-integrations.github.io/)
 - An Amazon account for the country you want to follow. You sign in on Amazon's own page in your browser, so your password never goes through Home Assistant.
 - A browser on any device to complete that sign-in once (including any verification Amazon asks for).
 
+<!-- ha-marketplace:exclude-start -->
 ## Installation
 
 ### Marketplace (recommended)
@@ -74,6 +75,7 @@ Or click the button below to open it directly in the Marketplace:
 ### Manual
 
 Copy `custom_components/amazon_orders` into your `config/custom_components/` folder and restart Home Assistant.
+<!-- ha-marketplace:exclude-end -->
 
 ## Configuration
 
