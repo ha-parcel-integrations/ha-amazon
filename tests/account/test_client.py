@@ -1857,3 +1857,39 @@ async def test_only_the_pagination_bar_and_the_orders_list_are_followed():
     tiles = await _client(session)._fetch_tiles(date.today())
     assert len(tiles) == 1
     assert not any("page=1" in url for url in _gets(session))
+
+
+def _chunk(next_start: int | None) -> str:
+    state = {"nextContinuationToken": "1", "timeFilter": "months-3"}
+    if next_start is not None:
+        state["nextStartIndex"] = next_start
+    return (
+        '<script type="a-state" data-a-state="{&quot;key&quot;:&quot;chunkState&quot;}">'
+        + json.dumps(state)
+        + "</script>"
+    )
+
+
+async def test_a_list_that_loads_in_chunks_is_read_chunk_by_chunk():
+    # #79, amazon.de: no pagination bar, a chunkState script names the next index.
+    session = _session()
+    session.add(
+        "GET",
+        "/your-orders/orders",
+        FakeResponse(200, orders_page(_order(1)) + _chunk(10)),
+    )
+    session.add(
+        "GET", "startIndex=10", FakeResponse(200, orders_page(_order(2)) + _chunk(20))
+    )
+    session.add(
+        "GET", "startIndex=20", FakeResponse(200, orders_page(_order(3)) + _chunk(None))
+    )
+
+    tiles = await _client(session)._fetch_tiles(date.today())
+
+    assert [t.shipment_id for t in tiles] == [
+        "SHIP0000001",
+        "SHIP0000002",
+        "SHIP0000003",
+    ]
+    assert not any("startIndex=30" in url for url in _gets(session))

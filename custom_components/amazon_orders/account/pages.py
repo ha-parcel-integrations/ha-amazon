@@ -356,6 +356,29 @@ def orders_page_link(page: str, number: int) -> str | None:
     return None
 
 
+_CHUNK_STATE_RE = re.compile(
+    r'<script[^>]*data-a-state="[^"]*chunkState[^"]*"[^>]*>(.*?)</script>', re.S
+)
+
+
+def orders_chunk_link(page: str) -> str | None:
+    """Return the link to the next chunk of a list that loads as it is scrolled.
+
+    amazon.de ends the orders page with a ``chunkState`` script naming the
+    index the next ten orders start at (#79); the last chunk names none.
+    """
+    state = _CHUNK_STATE_RE.search(page)
+    if state is None:
+        return None
+    try:
+        start = json.loads(state.group(1)).get("nextStartIndex")
+    except (ValueError, AttributeError):
+        return None
+    if isinstance(start, bool) or not isinstance(start, int) or start <= 0:
+        return None
+    return f"{ORDERS_PATHS[0]}?startIndex={start}"
+
+
 def parse_order_tiles(page: str, today: date) -> list[OrderTile]:
     """Return every order line found on an orders page, in page order."""
     matches = list(_TILE_RE.finditer(page))

@@ -16,6 +16,7 @@ from custom_components.amazon_orders.account.pages import (
     is_track_page_path,
     live_token_rejected,
     looks_signed_out,
+    orders_chunk_link,
     page_timezone,
     parse_business_cards,
     parse_business_shell,
@@ -1896,3 +1897,30 @@ def test_a_refused_token_is_told_apart():
     assert live_token_rejected(LIVE_TOKEN_REFUSED)
     assert not live_token_rejected(live_answer())
     assert not live_token_rejected("INVALID_TOKEN")
+
+
+@pytest.mark.parametrize(
+    ("state", "expected"),
+    [
+        (
+            '{"nextStartIndex":10,"timeFilter":"months-3"}',
+            "/your-orders/orders?startIndex=10",
+        ),
+        ('{"nextStartIndex":0}', None),
+        ('{"nextStartIndex":"10"}', None),
+        ('{"timeFilter":"months-3"}', None),
+        ("not json", None),
+    ],
+)
+def test_the_next_chunk_of_an_orders_list_comes_from_its_chunk_state(state, expected):
+    page = (
+        '<script type="a-state" data-a-state="{&quot;key&quot;:&quot;chunkState&quot;}">'
+        + state
+        + "</script>"
+    )
+    assert orders_chunk_link(page) == expected
+
+
+def test_a_page_without_a_chunk_state_has_no_next_chunk():
+    other = '<script type="a-state" data-a-state="{&quot;key&quot;:&quot;other&quot;}">{"nextStartIndex":10}</script>'
+    assert orders_chunk_link(other) is None

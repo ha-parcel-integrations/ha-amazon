@@ -91,8 +91,11 @@ the structured state a response carries over anything meant for display.
   with nothing open and nothing delivered within `DELIVERED_LOOKBACK_DAYS`, at
   a page adding no new order, and at `MAX_ORDER_PAGES` (one-shot warning only
   when a further page exists); a failed later page keeps what was read, a
-  429/503 or a refused session fails the poll. Only amazon.nl's bar has been
-  seen; a storefront paginating another way is read as one page. An old line
+  429/503 or a refused session fails the poll. amazon.nl has the bar.
+  amazon.de has none (reporter, 2026-12-01): the page ends with a
+  `chunkState` script whose `nextStartIndex` names the next ten orders, read
+  as `?startIndex=<n>` (`orders_chunk_link`); the last chunk names none. A
+  storefront paginating another way is read as one page. An old line
   whose wording or date can't be read keeps the walk going to the cap.
 - **`raw.stops_away` comes from the live map's callout** (`mapTracking.calloutMessage`,
   confirmed on amazon.de by #24's reporter, 2026-11-09): text only, so it is

@@ -53,6 +53,7 @@ from .pages import (
     is_track_page_path,
     live_token_rejected,
     looks_signed_out,
+    orders_chunk_link,
     orders_page_link,
     page_timezone,
     parse_business_cards,
@@ -257,7 +258,7 @@ class AmazonClient:
         seen = {tile.order_id for tile in tiles}
         page_tiles = tiles
         for page_number in range(1, MAX_ORDER_PAGES + 1):
-            link = orders_page_link(page, page_number)
+            link = orders_page_link(page, page_number) or orders_chunk_link(page)
             if link is None or not any(
                 not tile.delivered
                 or not tile.delivered_on
