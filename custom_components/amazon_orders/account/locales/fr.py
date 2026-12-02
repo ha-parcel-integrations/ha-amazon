@@ -78,6 +78,8 @@ LOCALE = Locale(
         "le colis a quitté les locaux de l'expéditeur": ParcelStatus.IN_TRANSIT,
         "le colis est arrivé à l'agence de livraison finale": ParcelStatus.IN_TRANSIT,
         "en cours de livraison": ParcelStatus.OUT_FOR_DELIVERY,
+        # #81: the parcel waits at a pickup point, so it is not yet collected.
+        "livré au point de collecte amazon": ParcelStatus.AT_PICKUP_POINT,
         "livré": ParcelStatus.DELIVERED,
     },
     delivered_events=("livré",),

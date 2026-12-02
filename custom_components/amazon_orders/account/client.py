@@ -614,12 +614,23 @@ class AmazonClient:
         The milestone can say delivered before the order line carries the
         delivery date; reading it once more the next day picks that date up.
         """
+        status = resolve_status(record)
+        # Waiting at a pickup point: its order line already reads delivered, but
+        # the collection is still to come.
+        if status is ParcelStatus.AT_PICKUP_POINT:
+            return False
         # The resolved status, so a parcel collected from a locker counts too.
-        if not (tiles[0].delivered or resolve_status(record) is ParcelStatus.DELIVERED):
+        if not (tiles[0].delivered or status is ParcelStatus.DELIVERED):
             return False
         if _delivered_at(record) is not None:
             return True
         return self._undated.setdefault(key, today) < today
+
+    def _waiting_at_pickup_point(self, key: _ShipmentKey) -> bool:
+        last = self._last.get(key)
+        return (
+            last is not None and resolve_status(last[0]) is ParcelStatus.AT_PICKUP_POINT
+        )
 
     def _last_tried(self, key: _ShipmentKey) -> datetime | None:
         tried = [self._last[key][1]] if key in self._last else []
@@ -664,7 +675,12 @@ class AmazonClient:
             lead = group[0]
             if key in self._final:
                 continue
-            if lead.delivered and lead.delivered_on and lead.delivered_on < cutoff:
+            if (
+                lead.delivered
+                and lead.delivered_on
+                and lead.delivered_on < cutoff
+                and not self._waiting_at_pickup_point(key)
+            ):
                 continue
             work.append(key)
 

@@ -55,13 +55,15 @@ _MILESTONE_MAP: dict[str, ParcelStatus] = {
 
 # The tracking page's language-independent status code. Anything not listed
 # is reported once so the map can grow. ``PICKED_UP`` is the recipient
-# collecting the parcel, e.g. from a parcel locker.
+# collecting the parcel, e.g. from a parcel locker; ``AVAILABLE_FOR_PICKUP`` is
+# the parcel waiting at a pickup point (amazon.fr, #81).
 _SHORT_STATUS_MAP: dict[str, ParcelStatus] = {
     "ORDER_PLACED": ParcelStatus.REGISTERED,
     "IN_TRANSIT": ParcelStatus.IN_TRANSIT,
     "OUT_FOR_DELIVERY": ParcelStatus.OUT_FOR_DELIVERY,
     "DELIVERED": ParcelStatus.DELIVERED,
     "PICKED_UP": ParcelStatus.DELIVERED,
+    "AVAILABLE_FOR_PICKUP": ParcelStatus.AT_PICKUP_POINT,
 }
 
 # A shipment Amazon cannot follow, such as a letter sent without tracking

@@ -14,8 +14,11 @@ from custom_components.amazon_orders.account.errors import (
     AmazonLiveRefusedError,
 )
 from custom_components.amazon_orders.account.pages import business_cards_found
-from custom_components.amazon_orders.account.parcels import normalize_parcel
-from custom_components.amazon_orders.const import MAX_ORDER_PAGES
+from custom_components.amazon_orders.account.parcels import (
+    normalize_parcel,
+    resolve_status,
+)
+from custom_components.amazon_orders.const import MAX_ORDER_PAGES, ParcelStatus
 
 from ..fakes import FakeResponse, FakeSession
 from ..payloads import (
@@ -423,6 +426,32 @@ async def test_a_parcel_collected_from_a_locker_is_cached_too():
     await client.async_get_parcels()
     await client.async_get_parcels()
     assert sum("ship-track" in url for url in _gets(session)) == 1
+
+
+async def test_a_parcel_waiting_at_a_pickup_point_is_read_until_collected():
+    # #81: its order line already reads delivered, and keeps doing so for days.
+    session = _session(_delivered_tile("SHIPpickup1", days_ago=2))
+    _shipment(
+        session,
+        "SHIPpickup1",
+        milestone=None,
+        short_status="AVAILABLE_FOR_PICKUP",
+        events=DELIVERED_EVENTS,
+    )
+    client = _client(session)
+
+    [first] = await client.async_get_parcels()
+    session.add(
+        "GET",
+        "/your-orders/orders",
+        FakeResponse(200, orders_page(_delivered_tile("SHIPpickup1", days_ago=9))),
+    )
+    [second] = await client.async_get_parcels()
+
+    assert resolve_status(first) is ParcelStatus.AT_PICKUP_POINT
+    assert resolve_status(second) is ParcelStatus.AT_PICKUP_POINT
+    assert sum("ship-track" in url for url in _gets(session)) == 2
+    assert client._final == {}
 
 
 async def test_in_flight_shipment_is_re_read_every_poll():

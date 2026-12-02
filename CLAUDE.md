@@ -196,7 +196,7 @@ the structured state a response carries over anything meant for display.
   line shows it. Milestones and short statuses are mapped only once a
   real page has shown them (`ORDERED`, `SHIPPED`, `OUT_FOR_DELIVERY`,
   `DELIVERED`; `ORDER_PLACED`, `IN_TRANSIT`, `OUT_FOR_DELIVERY`, `DELIVERED`,
-  `PICKED_UP`): do not add names no capture has shown. An unmapped milestone
+  `PICKED_UP`, `AVAILABLE_FOR_PICKUP`): do not add names no capture has shown. An unmapped milestone
   warns once even when the timeline resolves the status (maintainer decision): that warning is
   how the milestone map grows, so don't silence it.
 - **An untrackable shipment is assumed delivered** (#47, maintainer decision):
@@ -216,9 +216,13 @@ the structured state a response carries over anything meant for display.
   `collected` wording (amazon.fr's `Prélevé le <date>`, an Amazon Locker parcel
   already collected, #58; it is `delivered` and gives its day like `Livré`); `pickup_point` stays `None` until a real name is
   seen. Both pickup sensors (`en_route_to_pickup_point`, `awaiting_pickup`) are
-  exposed and read 0 for now. Pending: no real pickup-point parcel has been
-  seen waiting, so no milestone, short status or timeline wording maps to
-  `AT_PICKUP_POINT` yet; map it once a capture shows one.
+  exposed. A parcel waiting at an Amazon pickup point is `at_pickup_point`
+  (amazon.fr, #81): short status `AVAILABLE_FOR_PICKUP` and the timeline's
+  "Livré au point de collecte Amazon", though its order line already reads
+  `Livré : <date>`. Such a parcel is never cached as final and keeps being read
+  past the delivered lookback while its last record says so, so the collection
+  (`PICKED_UP`, mapped delivered) is seen. Pending: a pickup point's name, and
+  any milestone or other storefront's wording.
 - **Window:** `planned_window` (Home Assistant's zone) and `planned_for_status` in
   `account/parcels.py` keep the predicted window and empty it once delivered;
   `next_delivery` skips a parcel whose window has ended.
