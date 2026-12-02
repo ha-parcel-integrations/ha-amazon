@@ -73,7 +73,9 @@ async def test_two_countries_set_up_independently(hass):
     # #42: each device links to its own storefront's orders.
     devices = dr.async_get(hass)
     for entry in (first, second):
-        device = devices.async_get_device(identifiers={(DOMAIN, entry.entry_id)})
+        device = devices.async_get_device_by_identifier(
+            (DOMAIN, entry.entry_id), entry.entry_id
+        )
         assert device is not None
         assert device.configuration_url == (
             f"https://www.{entry.data[CONF_COUNTRY]}/your-orders/orders"
