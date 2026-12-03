@@ -148,6 +148,9 @@
       "last_update": {
         "name": "最終更新成功"
       },
+      "next_update": {
+        "name": "次回の更新予定"
+      },
       "parcel": {
         "name": "荷物 {barcode}"
       }

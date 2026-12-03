@@ -211,6 +211,10 @@ A delivered parcel moves from its per-parcel sensor to the delivered sensor auto
 
 Each parcel's `contents` shows the titles of its order lines; the `amazon_orders.update_contents` action replaces that with your own text for a tracking code (an empty text clears it); it also titles the calendar event and shows on the next-delivery sensor. With several accounts it goes to every account that lists the code; name one with the optional `config_entry_id` (needed for a code no account lists yet).
 
+### Next expected update
+
+The diagnostic **Next expected update** timestamp estimates the next automatic refresh from the last successful retrieval and the current coordinator interval, including dynamic and overnight intervals. It is unknown before the first successful retrieval or when automatic polling is suspended. The `poll_paused` attribute distinguishes intentional suspension from an unknown estimate. A failed coordinator update makes the sensor unavailable. Scheduling delays, jitter and rate-limit retries may change the actual refresh time; consumers should allow a small grace period. The existing Last successful update sensor remains unchanged. See [Polling diagnostics](docs/polling-diagnostics.md) for the consumer contract.
+
 ## Parcel status reference
 
 The `status` field is the carrier-agnostic enum shared by the whole integration family:
