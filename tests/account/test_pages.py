@@ -599,14 +599,30 @@ def test_undispatched_line_without_a_shipment_is_keyed_on_its_line():
     assert parsed.key == ("000-0000002-0000002", parsed.shipment_key, "1")
 
 
-def test_undispatched_line_without_any_ids_is_keyed_on_its_position():
+def test_undispatched_line_without_any_ids_is_keyed_on_its_title():
     page = orders_page(
         _bare_tile("/-/en/your-orders/pop?orderID=000-0000002-0000002"),
         _bare_tile("/-/en/your-orders/pop?orderID=000-0000002-0000002"),
     )
     first, second = parse_order_tiles(page, TODAY)
-    assert first.shipment_key == "000-0000002-0000002-0"
-    assert second.shipment_key == "000-0000002-0000002-1"
+    assert first.shipment_key != second.shipment_key
+    assert first.shipment_key.endswith("-0")
+    assert second.shipment_key.endswith("-1")
+
+
+def test_undispatched_line_key_does_not_follow_the_page_order():
+    href = "/-/en/your-orders/pop?orderID=000-0000002-0000002"
+    widget = _bare_tile(href, "Widget, Order placed 2 October 2026")
+    gadget = _bare_tile(href, "Gadget, Order placed 2 October 2026")
+    one = {
+        t.title: t.shipment_key
+        for t in parse_order_tiles(orders_page(widget, gadget), TODAY)
+    }
+    two = {
+        t.title: t.shipment_key
+        for t in parse_order_tiles(orders_page(gadget, widget), TODAY)
+    }
+    assert one == two
 
 
 def test_order_id_is_found_in_the_path_when_not_in_the_query():

@@ -196,6 +196,7 @@ class OrderTile:
     status_note: str | None
     placed_on: date | None
     delivered_on: date | None
+    # Which of an order's identically titled lines this is.
     position: int = 0
     delivered_time: time | None = None
     # False for a line whose link leads to no tracking (a Business order page).
@@ -207,11 +208,16 @@ class OrderTile:
 
         An order that has not been dispatched has no shipment id; its line id
         (else its place on the page) keeps it distinct, and the key is
-        replaced by the real shipment id once one exists.
+        replaced by the real shipment id once one exists. The page's order of
+        cards is not stable between reads, so a line with no id is told apart
+        by its title.
         """
         if self.shipment_id:
             return self.shipment_id
-        return f"{self.order_id}-{self.line_item_id or self.position}"
+        if self.line_item_id:
+            return f"{self.order_id}-{self.line_item_id}"
+        digest = hashlib.sha1(self.title.encode()).hexdigest()[:10]
+        return f"{self.order_id}-t{digest}-{self.position}"
 
     @property
     def key(self) -> tuple[str, str, str]:
@@ -383,7 +389,7 @@ def parse_order_tiles(page: str, today: date) -> list[OrderTile]:
     """Return every order line found on an orders page, in page order."""
     matches = list(_TILE_RE.finditer(page))
     tiles: list[OrderTile] = []
-    for position, match in enumerate(matches):
+    for match in matches:
         href = html.unescape(match.group(1))
         label = html.unescape(match.group(2))
         query = {k.lower(): v for k, v in parse_qs(urlparse(href).query).items()}
@@ -434,7 +440,9 @@ def parse_order_tiles(page: str, today: date) -> list[OrderTile]:
                 placed_on=placed_on,
                 delivered_on=delivered_on,
                 delivered_time=_delivered_time(status_text) if delivered_on else None,
-                position=position,
+                position=sum(
+                    1 for t in tiles if t.order_id == order_id and t.title == title
+                ),
             )
         )
     return tiles
