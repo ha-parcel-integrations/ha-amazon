@@ -75,11 +75,12 @@ _CARRIER_RE = re.compile(DELIVERY_BY + r" ([A-Za-z0-9_]+)")
 LA_POSTE = "LA_POSTE"
 # amazon.de names the courier plainly instead of by its internal code; so does
 # amazon.ca for its Intelcom brand, which the suite already tracks as DRAGONFLY,
-# and amazon.fr for La Poste (#74).
+# and amazon.fr for La Poste (#74) and Colis Privé, which it writes unaccented.
 _CARRIER_ALIASES = {
     "DHL": "DHL_CONNECT",
     "Intelcom": "DRAGONFLY",
     "La Poste": LA_POSTE,
+    "Colis Prive": "COLIS_PRIVE_BELU",
 }
 # A plain name of more than one word would otherwise be cut at its first word.
 _HEADER_CARRIER_RE = re.compile(

@@ -506,6 +506,14 @@ def test_expedie_avec_la_poste_names_la_poste_whole():
     assert info.carrier_code == "LA_POSTE"
 
 
+def test_expedie_avec_colis_prive_names_colis_prive_whole():
+    # amazon.fr writes it in capitals, unaccented; it was cut to "COLIS".
+    info = parse_track_page(
+        track_page(carrier_header="Expédié avec COLIS PRIVE"), TODAY
+    )
+    assert info.carrier_code == "COLIS_PRIVE_BELU"
+
+
 def test_intelcom_is_aliased_to_dragonfly():
     info = parse_track_page(track_page(carrier="Intelcom"), TODAY)
     assert info.carrier_code == "DRAGONFLY"

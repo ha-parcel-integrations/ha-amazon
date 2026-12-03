@@ -132,7 +132,8 @@ repair notice asks you to add it).
 On amazon.fr, a tracking page sometimes names no courier at all. When its
 tracking number has the Colissimo shape (a digit, a letter, then 11 digits), the
 parcel is shown as La Poste's, but it stays here: a guess is never handed over.
-A page that names La Poste itself is handed over like any other.
+A page that names La Poste itself is handed over like any other, and so is
+one that names Colis Privé.
 The log says once that the courier was guessed, so you can tell us if it was
 right.
 

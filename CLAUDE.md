@@ -447,7 +447,10 @@ which exposes more (delivery window, pickup point, full history).
   amazon.fr's header `Expédié avec La Poste` (#74) names it plainly: the
   multi-word names in `_CARRIER_ALIASES` are matched whole (the header regex
   otherwise stops at the first word, which gave `La`), it folds into the same
-  `LA_POSTE`, is not a guess, and is handed off to `laposte`.
+  `LA_POSTE`, is not a guess, and is handed off to `laposte`. amazon.fr's
+  `Expédié avec COLIS PRIVE` (capitals, unaccented; it read as `COLIS`)
+  folds the same way into `COLIS_PRIVE_BELU`, so it reaches `colis_prive`
+  through the existing row.
 - **Hand off only when `hass.services.has_service(domain, "track_parcel")`**,
   and only after `EVENT_HOMEASSISTANT_STARTED`: during startup the carrier may
   not have registered its service yet, which would read as "not installed".
