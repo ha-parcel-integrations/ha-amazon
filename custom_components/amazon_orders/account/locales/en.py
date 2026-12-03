@@ -21,6 +21,8 @@ LOCALE = Locale(
     },
     status_plausible={
         "out for delivery": ParcelStatus.OUT_FOR_DELIVERY,
+        # amazon.com, beside the "Package delayed in transit" step (#83).
+        "your delivery is taking longer than expected": ParcelStatus.IN_TRANSIT,
         "not yet dispatched": ParcelStatus.REGISTERED,
     },
     months_confirmed={

@@ -194,7 +194,9 @@ the structured state a response carries over anything meant for display.
   reads `tomorrow`, `arriving now`, seen minutes before delivery and so
   `out_for_delivery`, and `amazon now delivery`, an Amazon Now order on its
   way, #62) and a separate
-  plausible table (the other languages and the unseen wording): resolving through a plausible entry logs a
+  plausible table (the other languages and the unseen wording, plus amazon.com's
+  `your delivery is taking longer than expected`, a late parcel that is still
+  `in_transit`, #83): resolving through a plausible entry logs a
   one-shot confirmation request, and an entry moves to confirmed only once a real
   line shows it. Milestones and short statuses are mapped only once a
   real page has shown them (`ORDERED`, `SHIPPED`, `OUT_FOR_DELIVERY`,

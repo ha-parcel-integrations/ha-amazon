@@ -223,6 +223,14 @@ def test_nothing_mappable_is_unknown_with_one_warning(caplog):
     assert "issues/new" in caplog.text
 
 
+def test_a_late_delivery_line_is_in_transit_and_asks_for_confirmation(caplog):
+    raw = untracked_record()
+    raw["order_status"] = "Your delivery is taking longer than expected"
+    with caplog.at_level(logging.WARNING):
+        assert resolve_status(raw) is ParcelStatus.IN_TRANSIT
+    assert "not seen confirmed" in caplog.text
+
+
 def test_a_line_with_no_status_text_and_no_tracking_is_unknown_not_registered(caplog):
     """The #1 failure mode: unreadable text must not become a parcel on its way."""
     raw = untracked_record()
