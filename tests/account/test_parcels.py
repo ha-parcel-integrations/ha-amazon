@@ -67,6 +67,14 @@ from ..payloads import (
             ParcelStatus.IN_TRANSIT,
         ),
         ("Package is out for delivery.", ParcelStatus.OUT_FOR_DELIVERY),
+        # en, amazon.com's own fleet (#83)
+        ("Driver is nearby and arriving soon", ParcelStatus.OUT_FOR_DELIVERY),
+        ("Package delayed in transit", ParcelStatus.IN_TRANSIT),
+        (
+            "Package delivered near the front door or porch.",
+            ParcelStatus.DELIVERED,
+        ),
+        ("Package delivered to the mailroom.", ParcelStatus.DELIVERED),
         # nl, from an amazon.com.be tracking page
         ("Je pakket is aangekomen bij een Amazon-faciliteit", ParcelStatus.IN_TRANSIT),
         ("Je pakket heeft een Amazon-faciliteit verlaten", ParcelStatus.IN_TRANSIT),
