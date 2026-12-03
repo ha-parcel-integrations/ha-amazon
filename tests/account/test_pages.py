@@ -282,6 +282,56 @@ def test_track_link_missing_is_none():
     assert parse_track_link(pop_page(None), DELIVERED_SHIPMENT) is None
 
 
+MAP_CARD = (
+    '<div class="map-attributes" data-name="JANE &amp; JOHN DOE"'
+    ' data-line1="1 TEST ST" data-line2="APT 2"'
+    ' data-city-state-zip="TESTVILLE, TX 75001-1234" data-country-code="US"'
+    ' data-hide-address="false" data-map-type="StaticMap">'
+)
+
+
+def test_track_page_reads_the_ship_to_card():
+    info = parse_track_page(track_page(map_card=MAP_CARD), TODAY)
+    assert info.ship_to == {
+        "name": "JANE & JOHN DOE",
+        "line1": "1 TEST ST",
+        "line2": "APT 2",
+        "city_state_zip": "TESTVILLE, TX 75001-1234",
+        "postal_code": "75001-1234",
+    }
+
+
+def test_ship_to_leaves_the_address_out_when_amazon_hides_it():
+    hidden = MAP_CARD.replace('data-hide-address="false"', 'data-hide-address="true"')
+    info = parse_track_page(track_page(map_card=hidden), TODAY)
+    assert info.ship_to["name"] == "JANE & JOHN DOE"
+    assert info.ship_to["line1"] is None
+    assert info.ship_to["city_state_zip"] is None
+    assert info.ship_to["postal_code"] is None
+
+
+def test_ship_to_is_empty_without_a_map_card():
+    assert parse_track_page(track_page(), TODAY).ship_to == {}
+
+
+def test_ship_to_postal_code_is_read_for_us_zips_only():
+    card = MAP_CARD.replace("TESTVILLE, TX 75001-1234", "LONDON SW1A 1AA")
+    info = parse_track_page(track_page(map_card=card), TODAY)
+    assert info.ship_to["city_state_zip"] == "LONDON SW1A 1AA"
+    assert info.ship_to["postal_code"] is None
+
+
+def test_record_carries_the_ship_to_and_the_receiver_follows():
+    info = parse_track_page(track_page(map_card=MAP_CARD), TODAY)
+    record = build_record(COUNTRY, _tiles(), track_path(ACTIVE_SHIPMENT), info)
+    assert record["ship_to_line1"] == "1 TEST ST"
+    assert record["ship_to_postal_code"] == "75001-1234"
+    assert normalize_parcel(record)["receiver"] == "JANE & JOHN DOE"
+    bare = build_record(COUNTRY, _tiles(), None, None)
+    assert bare["ship_to_name"] is None
+    assert normalize_parcel(bare)["receiver"] is None
+
+
 def test_signed_out_page_is_recognised():
     assert looks_signed_out('<form><input type="password" name="password"></form>')
     assert not looks_signed_out(orders_page())

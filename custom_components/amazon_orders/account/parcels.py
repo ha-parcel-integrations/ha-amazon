@@ -494,7 +494,8 @@ def normalize_parcel(raw: dict, *, include_history: bool = False) -> dict:
     The **keys of the returned dict are the contract**: every carrier in the
     suite returns exactly these, in this order. A key is ``None`` when Amazon
     does not expose it — never omitted. Amazon's pages carry no sender,
-    receiver, weight or dimensions, and no pickup point name; the delivery window only
+    weight or dimensions, and no pickup point name; the receiver is the
+    tracking page's ship-to name, when that page has one; the delivery window only
     when the tracking page predicts one. ``contents`` is the titles of the order
     lines, which the coordinator replaces with the user's own text when there is one.
     """
@@ -514,7 +515,7 @@ def normalize_parcel(raw: dict, *, include_history: bool = False) -> dict:
         "carrier": _carrier(raw),
         "barcode": _barcode(raw),
         "sender": None,
-        "receiver": None,
+        "receiver": raw.get("ship_to_name") or None,
         "contents": _contents(raw),
         "status": status,
         "raw_status": _raw_status(raw),

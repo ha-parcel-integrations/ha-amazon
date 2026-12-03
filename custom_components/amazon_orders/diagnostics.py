@@ -36,6 +36,11 @@ TO_REDACT = {
     "track_path",
     "page_state",
     "order_status_note",
+    "ship_to_name",
+    "ship_to_line1",
+    "ship_to_line2",
+    "ship_to_city_state_zip",
+    "ship_to_postal_code",
     "location",
     # named after the tracking id
     "delivery_photo_entity_id",

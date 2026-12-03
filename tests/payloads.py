@@ -136,9 +136,14 @@ def track_page(
     delivery_photo: str | None = None,
     map_tracking: dict | None = None,
     live_token: str | None = None,
+    map_card: str | None = None,
 ) -> str:
     """A ship-track page. ``events`` are ``(date, time, message, location)``."""
     parts = ["<html><body>"]
+    if map_card:
+        parts.append(
+            f'<section class="pt-card persistent-map-card">{map_card}</section>'
+        )
     if carrier_header is None and carrier:
         carrier_header = f"Delivery By {carrier}"
     if carrier_header:

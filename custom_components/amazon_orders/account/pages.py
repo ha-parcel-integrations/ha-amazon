@@ -113,6 +113,10 @@ _POD_REGION_RE = re.compile(
     re.S,
 )
 _POD_IMG_RE = re.compile(r"<img\b[^>]*>", re.S)
+# The desktop tracking page's map card names the recipient and the address.
+_MAP_CARD_RE = re.compile(r'<div[^>]*class="map-attributes"[^>]*>', re.S)
+_MAP_ATTR_RE = re.compile(r'\b(data-[\w-]+)="([^"]*)"')
+_US_ZIP_RE = re.compile(r"\b(\d{5}(?:-\d{4})?)\s*$")
 _POD_SRC_RE = re.compile(r'\b(data-src|src)="([^"]+)"')
 
 # "14:00 - 16:30" in the promise message.
@@ -244,6 +248,7 @@ class TrackInfo:
     zone: tzinfo | None = None
     stops_away: int | None = None
     live_token: str | None = None
+    ship_to: dict[str, str | None] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -998,6 +1003,36 @@ def parse_delivery_photo(page: str) -> str | None:
     return None
 
 
+def parse_ship_to(page: str) -> dict[str, str | None]:
+    """Return the recipient and address of the tracking page's map card.
+
+    Empty when the page has no such card (the mobile pages have none). The
+    address is left out when Amazon marks it hidden; a locker shows its own
+    address here, not the buyer's home.
+    """
+    card = _MAP_CARD_RE.search(page)
+    if card is None:
+        return {}
+    attrs = {
+        key: html.unescape(value).strip()
+        for key, value in _MAP_ATTR_RE.findall(card.group(0))
+    }
+    hidden = attrs.get("data-hide-address", "").lower() == "true"
+
+    def value(key: str) -> str | None:
+        return attrs.get(key) or None
+
+    city_state_zip = None if hidden else value("data-city-state-zip")
+    zip_match = _US_ZIP_RE.search(city_state_zip) if city_state_zip else None
+    return {
+        "name": value("data-name"),
+        "line1": None if hidden else value("data-line1"),
+        "line2": None if hidden else value("data-line2"),
+        "city_state_zip": city_state_zip,
+        "postal_code": zip_match.group(1) if zip_match else None,
+    }
+
+
 def parse_track_page(page: str, today: date, zone: tzinfo | None) -> TrackInfo:
     """Parse a ship-track page into carrier, tracking id, state and timeline.
 
@@ -1032,6 +1067,7 @@ def parse_track_page(page: str, today: date, zone: tzinfo | None) -> TrackInfo:
         delivery_photo_url=parse_delivery_photo(page),
         stops_away=_stops_away(full_state),
         live_token=parse_live_token(page),
+        ship_to=parse_ship_to(page),
     )
 
 
@@ -1165,6 +1201,7 @@ def build_record(
     """
     lead = tiles[0]
     tracking_id = track.tracking_id if track else None
+    ship_to = track.ship_to if track else {}
     progress = (track.state.get("progressTracker") if track else None) or {}
     carrier_code = track.carrier_code if track else None
     guessed = None
@@ -1205,4 +1242,9 @@ def build_record(
         "pop_path": lead.pop_path,
         "track_path": track_path,
         "page_state": track.state if track else {},
+        "ship_to_name": ship_to.get("name"),
+        "ship_to_line1": ship_to.get("line1"),
+        "ship_to_line2": ship_to.get("line2"),
+        "ship_to_city_state_zip": ship_to.get("city_state_zip"),
+        "ship_to_postal_code": ship_to.get("postal_code"),
     }
