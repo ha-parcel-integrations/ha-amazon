@@ -10,7 +10,7 @@ import hashlib
 import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 import aiohttp
@@ -117,6 +117,25 @@ def _next_anchor(now: datetime) -> datetime:
     return midnight_tomorrow
 
 
+# A parcel planned for today makes the account hot whatever the hour; see
+# the due-today tier in CLAUDE.md for why Amazon diverges from the suite.
+_DUE_TODAY_STATUSES = frozenset(
+    {ParcelStatus.IN_TRANSIT, ParcelStatus.OUT_FOR_DELIVERY}
+)
+
+
+def _due_on(parcel: dict, planned_dt: datetime, day: date) -> bool:
+    """Whether the parcel's whole window falls on ``day`` (local time).
+
+    A span of days ("Arriving Oct 27-29") is not "due today" on any of them.
+    """
+    if dt_util.as_local(planned_dt).date() != day:
+        return False
+    planned_to = parcel.get("planned_to")
+    to_dt = dt_util.parse_datetime(planned_to) if planned_to else None
+    return to_dt is None or dt_util.as_local(to_dt).date() == day
+
+
 def _hottest_tier_minutes(active_parcels: list[dict], now: datetime) -> int:
     """Tier for the account-based model.
 
@@ -125,18 +144,24 @@ def _hottest_tier_minutes(active_parcels: list[dict], now: datetime) -> int:
     """
     if not active_parcels:
         return IDLE_INTERVAL_MINUTES
+    today = dt_util.as_local(now).date()
     for parcel in active_parcels:
-        if parcel["status"] != ParcelStatus.OUT_FOR_DELIVERY:
+        status = parcel["status"]
+        if status not in _DUE_TODAY_STATUSES:
             continue
         planned_from = parcel.get("planned_from")
-        if not planned_from:
-            return HOT_INTERVAL_MINUTES
-        planned_dt = dt_util.parse_datetime(planned_from)
+        planned_dt = dt_util.parse_datetime(planned_from) if planned_from else None
         if planned_dt is None:
+            if status == ParcelStatus.OUT_FOR_DELIVERY:
+                return HOT_INTERVAL_MINUTES
+            continue
+        # Amazon's vans leave hours before the window opens and often deliver
+        # before it, so a parcel due today keeps the account hot all day.
+        if _due_on(parcel, planned_dt, today):
             return HOT_INTERVAL_MINUTES
-        if dt_util.as_utc(now) >= dt_util.as_utc(planned_dt) - timedelta(
-            hours=HOT_LOOKAHEAD_HOURS
-        ):
+        if status == ParcelStatus.OUT_FOR_DELIVERY and dt_util.as_utc(
+            now
+        ) >= dt_util.as_utc(planned_dt) - timedelta(hours=HOT_LOOKAHEAD_HOURS):
             return HOT_INTERVAL_MINUTES
 
     return MID_INTERVAL_MINUTES
