@@ -117,6 +117,21 @@ _POD_IMG_RE = re.compile(r"<img\b[^>]*>", re.S)
 _MAP_CARD_RE = re.compile(r'<div[^>]*class="map-attributes"[^>]*>', re.S)
 _MAP_ATTR_RE = re.compile(r'\b(data-[\w-]+)="([^"]*)"')
 _US_ZIP_RE = re.compile(r"\b(\d{5}(?:-\d{4})?)\s*$")
+# The order details page the mobile tracking page leads to (#63) names the
+# recipient and address in a map card and again in its "Ship to" section.
+_MOBILE_NAME_RE = re.compile(
+    r'class="od-map-shipping-address-title"[^>]*>(.*?)</div>', re.S
+)
+_MOBILE_ADDRESS_RE = re.compile(
+    r'class="od-map-delivery-destination"[^>]*>(.*?)</div>', re.S
+)
+_SHIP_TO_BLOCK_RE = re.compile(
+    r'data-oui-component="shippingAddress"[^>]*>\s*<div[^>]*>\s*<h4[^>]*>[^<]*</h4>'
+    r"\s*<div[^>]*>(.*?)</div>\s*<div[^>]*>(.*?)</div>",
+    re.S,
+)
+_BREAK_RE = re.compile(r"<br\s*/?>", re.I)
+_TAG_RE = re.compile(r"<[^>]+>")
 _POD_SRC_RE = re.compile(r'\b(data-src|src)="([^"]+)"')
 
 # "14:00 - 16:30" in the promise message.
@@ -1003,16 +1018,49 @@ def parse_delivery_photo(page: str) -> str | None:
     return None
 
 
+def _clean_line(fragment: str) -> str | None:
+    return html.unescape(_TAG_RE.sub("", fragment)).strip() or None
+
+
+def _address_parts(fragment: str) -> dict[str, str | None]:
+    """Split an address on its line breaks: first line, city/state/ZIP last."""
+    lines = [line for part in _BREAK_RE.split(fragment) if (line := _clean_line(part))]
+    city_state_zip = lines[-1] if len(lines) > 1 else None
+    street = lines[:-1] if city_state_zip else lines
+    zip_match = _US_ZIP_RE.search(city_state_zip) if city_state_zip else None
+    return {
+        "line1": street[0] if street else None,
+        "line2": ", ".join(street[1:]) or None,
+        "city_state_zip": city_state_zip,
+        "postal_code": zip_match.group(1) if zip_match else None,
+    }
+
+
+def _mobile_ship_to(page: str) -> dict[str, str | None]:
+    """Read the recipient and address off the mobile order details page."""
+    name = _MOBILE_NAME_RE.search(page)
+    address = _MOBILE_ADDRESS_RE.search(page)
+    if name and address:
+        return {
+            "name": _clean_line(name.group(1)),
+            **_address_parts(address.group(1)),
+        }
+    block = _SHIP_TO_BLOCK_RE.search(page)
+    if block:
+        return {"name": _clean_line(block.group(1)), **_address_parts(block.group(2))}
+    return {}
+
+
 def parse_ship_to(page: str) -> dict[str, str | None]:
     """Return the recipient and address of the tracking page's map card.
 
-    Empty when the page has no such card (the mobile pages have none). The
+    Empty when the page names no recipient at all. The
     address is left out when Amazon marks it hidden; a locker shows its own
     address here, not the buyer's home.
     """
     card = _MAP_CARD_RE.search(page)
     if card is None:
-        return {}
+        return _mobile_ship_to(page)
     attrs = {
         key: html.unescape(value).strip()
         for key, value in _MAP_ATTR_RE.findall(card.group(0))

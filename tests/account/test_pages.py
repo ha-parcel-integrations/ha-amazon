@@ -332,6 +332,42 @@ def test_record_carries_the_ship_to_and_the_receiver_follows():
     assert normalize_parcel(bare)["receiver"] is None
 
 
+MOBILE_MAP_CARD = (
+    '<div data-oui-component="mapTrackingDeliveryDestination">'
+    '<section class="od-map-address-info-card">'
+    '<div class="od-map-shipping-address-title"> JANE &amp; JOHN DOE </div>'
+    '<div class="od-map-shipping-address">'
+    '<div class="od-map-delivery-destination">1 TEST ST<br>APT 2<br>'
+    "TESTVILLE, TX 75001-1234</div></div></section></div>"
+)
+MOBILE_SHIP_TO = (
+    '<div data-component="shippingAddressOUI">'
+    '<div data-oui-component="shippingAddress" data-oui-variant="DEFAULT">'
+    '<div class="a-section"><h4 class="a-size-medium">Ship to</h4>'
+    "<div>JANE &amp; JOHN DOE</div><div>1 TEST ST<br>TESTVILLE, TX 75001</div>"
+    "<div>United States</div></div></div></div>"
+)
+
+
+def test_ship_to_is_read_off_the_mobile_order_details_map_card():
+    info = parse_track_page(MOBILE_MAP_CARD, TODAY)
+    assert info.ship_to == {
+        "name": "JANE & JOHN DOE",
+        "line1": "1 TEST ST",
+        "line2": "APT 2",
+        "city_state_zip": "TESTVILLE, TX 75001-1234",
+        "postal_code": "75001-1234",
+    }
+
+
+def test_ship_to_falls_back_to_the_mobile_ship_to_section():
+    info = parse_track_page(MOBILE_SHIP_TO, TODAY)
+    assert info.ship_to["name"] == "JANE & JOHN DOE"
+    assert info.ship_to["line1"] == "1 TEST ST"
+    assert info.ship_to["line2"] is None
+    assert info.ship_to["postal_code"] == "75001"
+
+
 def test_signed_out_page_is_recognised():
     assert looks_signed_out('<form><input type="password" name="password"></form>')
     assert not looks_signed_out(orders_page())

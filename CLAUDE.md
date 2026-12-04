@@ -215,11 +215,11 @@ the structured state a response carries over anything meant for display.
   readable day warns once and the shipment stays in transit.
 - **`None` on purpose:** `sender`, `weight`, `dimensions` (`pickup_point` too,
   until a real name is seen).
-- **`receiver` and the ship-to address** come from the desktop tracking page's
-  map card only (`receiver` = `raw["ship_to_name"]`, plus `ship_to_line1`,
-  `_line2`, `_city_state_zip`, `_postal_code`; the postal code is read for US
-  ZIPs only). The mobile pages have no such card, so `receiver` stays `None`
-  there. A locker shows its own address. All of it is redacted in diagnostics.
+- **`receiver` and the ship-to address** come from the desktop tracking
+  page's map card, else the mobile order details page's map card or "Ship to"
+  section (`receiver` = `raw["ship_to_name"]`, plus `ship_to_line1`, `_line2`,
+  `_city_state_zip`, `_postal_code`; the postal code is read for US ZIPs only).
+  A locker shows its own address. All of it is redacted in diagnostics.
   There is no gift flag: the only signal is a gift message the buyer may delete.
 - **`pickup`** is `is_pickup(collected, status, event statuses)`: Amazon has no
   structured route flag, so it is true once the status or any timeline event
