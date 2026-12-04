@@ -155,6 +155,22 @@ async def test_a_la_poste_parcel_goes_to_laposte(hass):
     assert _incoming(hass) == "0"
 
 
+async def test_amazon_fr_colis_prive_id_is_split_into_number_and_postcode(hass):
+    # amazon.fr's id already ends with the delivery postcode, which colis_prive
+    # would otherwise append a second time.
+    colis = _register(hass, "colis_prive", "track_parcel")
+    await _setup(hass, [_record("51005800000175001", "COLIS_PRIVE_BELU")])
+    assert colis == [
+        {
+            "tracking_code": "510058000001",
+            "country": "fr",
+            "postal_code": "75001",
+            "contents": CONTENTS,
+        }
+    ]
+    assert _incoming(hass) == "0"
+
+
 async def test_a_plain_dpd_parcel_goes_to_dpd_without_an_issue(hass):
     # #73: amazon.fr's plain DPD; DPD only takes codes onto a myDPD account.
     dpd = _register(hass, "dpd", "track_parcel")

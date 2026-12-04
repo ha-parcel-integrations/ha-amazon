@@ -9,6 +9,7 @@ simply stays listed here.
 from __future__ import annotations
 
 import logging
+import re
 from datetime import timedelta
 from typing import Any
 
@@ -20,7 +21,9 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_CONTENTS,
+    CONF_COUNTRY,
     CONF_HAND_OFF,
+    CONF_POSTAL_CODE,
     CONF_TRACKING_CODE,
     DEFAULT_HAND_OFF,
     DOCS_CARRIERS_URL,
@@ -38,6 +41,21 @@ STORAGE_VERSION = 1
 # The order list is incomplete after a restart (the fan-out is capped), so a
 # missing code is only forgotten once it is old enough to be truly gone.
 FORGET_AFTER = timedelta(days=30)
+
+# amazon.fr's Colis Privé id is the 12-digit parcel number followed by the
+# French delivery postcode; colis_prive appends a hub's postcode itself.
+_COLIS_PRIVE_FR_ID_RE = re.compile(r"(\d{12})(\d{5})")
+
+
+def _track_data(domain: str, code: str) -> dict[str, str]:
+    """Return the carrier's ``track_parcel`` fields for this code."""
+    if domain == "colis_prive" and (match := _COLIS_PRIVE_FR_ID_RE.fullmatch(code)):
+        return {
+            CONF_TRACKING_CODE: match.group(1),
+            CONF_COUNTRY: "fr",
+            CONF_POSTAL_CODE: match.group(2),
+        }
+    return {CONF_TRACKING_CODE: code}
 
 
 def issue_id(carrier_domain: str) -> str:
@@ -109,7 +127,7 @@ class HandOff:
 
     async def _track(self, domain: str, code: str, contents: str | None) -> bool:
         """Hand a code to the carrier; ``False`` when the carrier refused it."""
-        data = {CONF_TRACKING_CODE: code}
+        data = _track_data(domain, code)
         # The parcel is hidden here once handed off, so the carrier keeps the titles.
         if contents:
             data[CONF_CONTENTS] = contents
