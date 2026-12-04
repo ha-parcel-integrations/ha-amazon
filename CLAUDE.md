@@ -452,8 +452,12 @@ which exposes more (delivery window, pickup point, full history).
   folds the same way into `COLIS_PRIVE_BELU`, so it reaches `colis_prive`
   through the existing row. Its id is the 12-digit parcel number followed by
   the delivery postcode, while `colis_prive` appends a hub's postcode itself
-  (so the id as-is came back "not found"); a 17-digit id is handed off as
-  `tracking_code` (12 digits) + `country: fr` + `postal_code` (5 digits).
+  (so the id as-is came back "not found"); a 16- or 17-digit id is handed off
+  as `tracking_code` (12 digits) + `postal_code` (4 or 5 digits). A 5-digit
+  postcode adds `country: fr`; a 4-digit one is Belgian or Luxembourgish and
+  adds `country: be` only on amazon.com.be (the parcel's `raw["domain"]`),
+  else no country, so a single hub still takes it and several refuse it.
+  The 4-digit shape rests on the carrier's API, not yet on an Amazon page.
   Without a Colis Privé hub for that postcode the call is refused and the
   parcel stays here.
 - **Hand off only when `hass.services.has_service(domain, "track_parcel")`**,

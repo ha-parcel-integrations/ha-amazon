@@ -171,6 +171,35 @@ async def test_amazon_fr_colis_prive_id_is_split_into_number_and_postcode(hass):
     assert _incoming(hass) == "0"
 
 
+async def test_a_belgian_colis_prive_id_names_belgium_on_amazon_com_be(hass):
+    colis = _register(hass, "colis_prive", "track_parcel")
+    record = _record("5100580000014000", "COLIS_PRIVE_BELU")
+    record["domain"] = "amazon.com.be"
+    await _setup(hass, [record])
+    assert colis == [
+        {
+            "tracking_code": "510058000001",
+            "postal_code": "4000",
+            "country": "be",
+            "contents": CONTENTS,
+        }
+    ]
+
+
+async def test_a_four_digit_postcode_off_amazon_com_be_names_no_country(hass):
+    colis = _register(hass, "colis_prive", "track_parcel")
+    record = _record("5100580000011000", "COLIS_PRIVE_BELU")
+    record["domain"] = "amazon.nl"
+    await _setup(hass, [record])
+    assert colis == [
+        {
+            "tracking_code": "510058000001",
+            "postal_code": "1000",
+            "contents": CONTENTS,
+        }
+    ]
+
+
 async def test_a_plain_dpd_parcel_goes_to_dpd_without_an_issue(hass):
     # #73: amazon.fr's plain DPD; DPD only takes codes onto a myDPD account.
     dpd = _register(hass, "dpd", "track_parcel")

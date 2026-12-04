@@ -42,19 +42,26 @@ STORAGE_VERSION = 1
 # missing code is only forgotten once it is old enough to be truly gone.
 FORGET_AFTER = timedelta(days=30)
 
-# amazon.fr's Colis Privé id is the 12-digit parcel number followed by the
-# French delivery postcode; colis_prive appends a hub's postcode itself.
-_COLIS_PRIVE_FR_ID_RE = re.compile(r"(\d{12})(\d{5})")
+# A Colis Privé id is the 12-digit parcel number followed by the delivery
+# postcode (5 digits in France, 4 in Belgium and Luxembourg); colis_prive
+# appends a hub's postcode itself.
+_COLIS_PRIVE_ID_RE = re.compile(r"(\d{12})(\d{4,5})")
 
 
-def _track_data(domain: str, code: str) -> dict[str, str]:
-    """Return the carrier's ``track_parcel`` fields for this code."""
-    if domain == "colis_prive" and (match := _COLIS_PRIVE_FR_ID_RE.fullmatch(code)):
-        return {
-            CONF_TRACKING_CODE: match.group(1),
-            CONF_COUNTRY: "fr",
-            CONF_POSTAL_CODE: match.group(2),
-        }
+def _track_data(domain: str, code: str, storefront: str | None) -> dict[str, str]:
+    """Return the carrier's ``track_parcel`` fields for this code.
+
+    A 4-digit postcode is Belgian or Luxembourgish and only amazon.com.be names
+    which; elsewhere the country is left out and the carrier picks its hub by
+    postcode alone, or refuses when that is ambiguous.
+    """
+    if domain == "colis_prive" and (match := _COLIS_PRIVE_ID_RE.fullmatch(code)):
+        data = {CONF_TRACKING_CODE: match.group(1), CONF_POSTAL_CODE: match.group(2)}
+        if len(match.group(2)) == 5:
+            data[CONF_COUNTRY] = "fr"
+        elif storefront == "amazon.com.be":
+            data[CONF_COUNTRY] = "be"
+        return data
     return {CONF_TRACKING_CODE: code}
 
 
@@ -125,9 +132,11 @@ class HandOff:
         """Forget the stored state when the entry is removed."""
         await self._store.async_remove()
 
-    async def _track(self, domain: str, code: str, contents: str | None) -> bool:
+    async def _track(
+        self, domain: str, code: str, contents: str | None, storefront: str | None
+    ) -> bool:
         """Hand a code to the carrier; ``False`` when the carrier refused it."""
-        data = _track_data(domain, code)
+        data = _track_data(domain, code, storefront)
         # The parcel is hidden here once handed off, so the carrier keeps the titles.
         if contents:
             data[CONF_CONTENTS] = contents
@@ -216,7 +225,12 @@ class HandOff:
             if not self._hass.services.has_service(target, SERVICE_TRACK_PARCEL):
                 needed.add(target)
                 shown.append(parcel)
-            elif await self._track(target, code, parcel.get("contents")):
+            elif await self._track(
+                target,
+                code,
+                parcel.get("contents"),
+                (parcel.get("raw") or {}).get("domain"),
+            ):
                 self._handed[code] = {
                     "domain": target,
                     "since": dt_util.utcnow().isoformat(),

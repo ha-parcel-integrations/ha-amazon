@@ -134,8 +134,8 @@ tracking number has the Colissimo shape (a digit, a letter, then 11 digits), the
 parcel is shown as La Poste's, but it stays here: a guess is never handed over.
 A page that names La Poste itself is handed over like any other, and so is
 one that names Colis Privé. A Colis Privé parcel goes to the Colis Privé hub
-set up for its delivery postcode; with no hub for that postcode it stays
-listed here.
+set up for its delivery postcode (France, Belgium and Luxembourg); with no
+hub for that postcode it stays listed here.
 The log says once that the courier was guessed, so you can tell us if it was
 right.
 
