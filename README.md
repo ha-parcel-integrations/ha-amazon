@@ -167,9 +167,11 @@ what your tracked parcels are actually doing:
 - **Quiet hours** — no polling between 00:00–06:00 local time, aside from one
   catch-up check at each end of that window (around midnight and around 6
   AM), so an overnight update is never missed.
-- **Hot (every 15 minutes)** — while any tracked parcel is out for delivery
-  today, starting an hour before its delivery window opens (or immediately if
-  no window is known yet).
+- **Hot (every 15 minutes)** — all day while any tracked parcel is due today
+  (on its way or out for delivery, with a delivery day or window that lies
+  entirely on today), and for a parcel out for delivery from an hour before
+  its window opens (or immediately if no window is known yet). Amazon's vans
+  set off hours before the window and often deliver ahead of it.
 - **Normal (every 45 minutes)** — for anything else still on its way.
 - **Idle (every 2 hours)** — with nothing on its way, since every update signs in
   again and reads your orders page. It never fully stops: that's also how a new

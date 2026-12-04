@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 import pytest
 from homeassistant.helpers.update_coordinator import UpdateFailed
+from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.amazon_orders.account.coordinator import (
@@ -131,11 +132,98 @@ def test_tier_is_hot_within_lookahead_of_planned_from():
     assert _hottest_tier_minutes(parcels, now) == HOT_INTERVAL_MINUTES
 
 
-def test_tier_is_mid_before_lookahead_of_planned_from():
-    planned = datetime(2026, 1, 1, 13, 0, tzinfo=UTC)
-    now = planned - timedelta(hours=3)  # well outside the 1h lookahead
+def test_tier_is_mid_before_lookahead_of_planned_from_on_another_day():
+    planned = datetime(2026, 1, 3, 12, 0, tzinfo=UTC)
+    now = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)  # outside the 1h lookahead
     parcels = [_out_for_delivery(planned.isoformat())]
     assert _hottest_tier_minutes(parcels, now) == MID_INTERVAL_MINUTES
+
+
+# Due today (#90): "today" is Home Assistant's local day, so these tests pin
+# the local zone and build their times in it.
+BERLIN = dt_util.get_time_zone("Europe/Berlin")
+
+
+@pytest.fixture
+def berlin():
+    previous = dt_util.DEFAULT_TIME_ZONE
+    dt_util.set_default_time_zone(BERLIN)
+    yield
+    dt_util.set_default_time_zone(previous)
+
+
+def _local(*args: int) -> datetime:
+    return datetime(*args, tzinfo=BERLIN)
+
+
+def _due(status: str, planned_from: datetime, planned_to: datetime | None) -> dict:
+    return {
+        "status": status,
+        "planned_from": planned_from.isoformat(),
+        "planned_to": planned_to.isoformat() if planned_to else None,
+    }
+
+
+@pytest.mark.usefixtures("berlin")
+def test_tier_is_hot_all_day_when_out_for_delivery_today():
+    # amazon.de: "In Zustellung" at 10:00 with "Zustellung heute 14h - 17h";
+    # the van delivers parcels of the same round well before 14:00.
+    now = _local(2026, 1, 1, 10, 0)
+    parcel = _due(
+        "out_for_delivery", _local(2026, 1, 1, 14, 0), _local(2026, 1, 1, 17, 0)
+    )
+    assert _hottest_tier_minutes([parcel], now) == HOT_INTERVAL_MINUTES
+
+
+@pytest.mark.usefixtures("berlin")
+def test_tier_is_hot_when_in_transit_parcel_is_due_today():
+    # "Ankunft heute" without a time: the window is the whole day.
+    now = _local(2026, 1, 1, 8, 0)
+    parcel = _due(
+        "in_transit", _local(2026, 1, 1, 0, 0), _local(2026, 1, 1, 23, 59, 59)
+    )
+    assert _hottest_tier_minutes([parcel], now) == HOT_INTERVAL_MINUTES
+
+
+@pytest.mark.usefixtures("berlin")
+def test_tier_is_hot_when_in_transit_parcel_has_a_moment_today():
+    now = _local(2026, 1, 1, 8, 0)
+    parcel = _due("in_transit", _local(2026, 1, 1, 15, 0), None)
+    assert _hottest_tier_minutes([parcel], now) == HOT_INTERVAL_MINUTES
+
+
+@pytest.mark.usefixtures("berlin")
+@pytest.mark.parametrize(
+    ("planned_from", "planned_to"),
+    [
+        # due tomorrow
+        ((2026, 1, 2, 0, 0), (2026, 1, 2, 23, 59, 59)),
+        # overdue: yesterday's promise
+        ((2025, 12, 31, 0, 0), (2025, 12, 31, 23, 59, 59)),
+        # a span of days that starts today ("Arriving Jan 1-3")
+        ((2026, 1, 1, 0, 0), (2026, 1, 3, 23, 59, 59)),
+    ],
+)
+def test_tier_is_mid_when_in_transit_parcel_is_not_due_today_alone(
+    planned_from: tuple[int, ...], planned_to: tuple[int, ...]
+):
+    now = _local(2026, 1, 1, 8, 0)
+    parcel = _due("in_transit", _local(*planned_from), _local(*planned_to))
+    assert _hottest_tier_minutes([parcel], now) == MID_INTERVAL_MINUTES
+
+
+@pytest.mark.usefixtures("berlin")
+@pytest.mark.parametrize("status", ["registered", "problem", "returning"])
+def test_tier_ignores_a_window_today_for_other_statuses(status: str):
+    now = _local(2026, 1, 1, 8, 0)
+    parcel = _due(status, _local(2026, 1, 1, 0, 0), _local(2026, 1, 1, 23, 59, 59))
+    assert _hottest_tier_minutes([parcel], now) == MID_INTERVAL_MINUTES
+
+
+def test_tier_is_mid_for_in_transit_parcel_with_unparsable_planned_from():
+    now = datetime(2026, 1, 1, 8, 0, tzinfo=UTC)
+    parcel = {"status": "in_transit", "planned_from": "garbage", "planned_to": None}
+    assert _hottest_tier_minutes([parcel], now) == MID_INTERVAL_MINUTES
 
 
 # ---------------------------------------------------------------------------

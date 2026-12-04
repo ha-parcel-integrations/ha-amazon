@@ -148,7 +148,13 @@ the structured state a response carries over anything meant for display.
   after it first read as delivered without one; nothing delivered longer ago than
   `DELIVERED_LOOKBACK_DAYS` is followed). The **idle tier**
   (`IDLE_INTERVAL_MINUTES`) is a local divergence from the suite's tiers
-  because every poll costs several requests.
+  because every poll costs several requests. So is the **due-today hot
+  tier** (#90): an `in_transit` or `out_for_delivery` parcel whose window lies
+  entirely on today keeps the account hot from 06:00, whatever the hour of the
+  window. Amazon's vans leave hours early and deliver ahead of the window; a
+  shipment that went out and arrived within one mid-tier interval was never
+  seen out for delivery. A span of days is not due today; `problem`,
+  `returning` and `registered` never are.
 - **Barcode** is the tracking id. A shipment without a tracking page is keyed
   on a stand-in from its order and line (flagged in `raw["barcode_source"]`),
   which changes to the tracking id if one appears later. That change is a
