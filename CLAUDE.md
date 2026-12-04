@@ -543,11 +543,22 @@ reload starts before the new options are saved, so anything built from
 There is no user-facing polling interval, by suite convention.
 `coordinator.py`'s `_hottest_tier_minutes` / `_next_update_interval` recompute
 `update_interval` after every refresh: quiet window 00:00-06:00 with two
-anchors, *hot* (15 min) for an out-for-delivery parcel, *mid* (45 min) for
-anything else in flight, a per-install stagger, and `UpdateFailed` with
-`retry_after` on 429/503. Local divergence: an **idle** tier when nothing is in
-flight. The account never fully stops polling, since polling is also how a new
-shipment is discovered.
+anchors, *hot* (15 min), *mid* (45 min) for anything else in flight, a
+per-install stagger, and `UpdateFailed` with `retry_after` on 429/503. The account
+never fully stops polling, since polling is also how a new shipment is discovered.
+
+Local divergences from the suite's tiers:
+
+- **Idle** tier when nothing is in flight.
+- **Due-today hot tier** (#90, maintainer decision): an `in_transit` or
+  `out_for_delivery` parcel whose whole window lies on today (Home Assistant's
+  local day) keeps the account hot from 06:00, whatever the hour of the window,
+  because Amazon's vans leave hours before it and often deliver ahead of it. A
+  span of days, a parcel due tomorrow or overdue, and `registered`, `problem`
+  and `returning` never count. An `out_for_delivery` parcel on another day is
+  hot only within `HOT_LOOKAHEAD_HOURS` of `planned_from`, as in the suite. The
+  cost is about two more account polls an hour on a delivery day, and every poll
+  loads several pages.
 
 ## Module layout
 
