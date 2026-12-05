@@ -1278,6 +1278,7 @@ def build_record(
         "carrier_header": track.carrier_header if track else None,
         "order_status": lead.status_text or None,
         "order_status_note": lead.status_note,
+        "placed_on": lead.placed_on.isoformat() if lead.placed_on else None,
         "delivered_on": lead.delivered_on.isoformat() if lead.delivered_on else None,
         "delivered_time": lead.delivered_time.isoformat("minutes")
         if lead.delivered_time

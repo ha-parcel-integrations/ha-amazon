@@ -190,7 +190,10 @@ the structured state a response carries over anything meant for display.
   newest mappable timeline event, else order-line text (`account/locales/`), else `unknown` + one warning. A line
   with no tracking page and no recognised text is `unknown`, never `registered`,
   and is kept out of the incoming list (`coordinator.unresolved`); only an
-  explicitly recognised not-yet-dispatched text gives `registered`. Cancelled,
+  explicitly recognised not-yet-dispatched text gives `registered`. A line
+  with nothing to read at all (no status text, no tracking page) warns once
+  per shipment with its order date (`raw["placed_on"]`) and item count
+  instead (#93): no id or title, but enough to find the order. Cancelled,
   returned and refunded lines are skipped at parse time. The vocabulary has a
   confirmed table (English, plus the Dutch seen on amazon.com.be and amazon.nl, the French
   seen on amazon.fr, the German delivered wording a reporter confirmed on

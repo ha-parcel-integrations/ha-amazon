@@ -235,9 +235,30 @@ def test_a_line_with_no_status_text_and_no_tracking_is_unknown_not_registered(ca
     """The #1 failure mode: unreadable text must not become a parcel on its way."""
     raw = untracked_record()
     raw["order_status"] = None
+    raw["placed_on"] = "2026-12-03"
     with caplog.at_level(logging.WARNING):
         assert resolve_status(raw) is ParcelStatus.UNKNOWN
-    assert caplog.text.count("Unrecognised Amazon status") == 1
+        assert resolve_status(raw) is ParcelStatus.UNKNOWN
+    assert caplog.text.count("Amazon order placed 2026-12-03 (1 item)") == 1
+    assert "issues/new" in caplog.text
+
+
+def test_each_empty_line_names_its_own_order_without_ids_or_titles(caplog):
+    """#93: two empty lines read alike, so each one says which order it is."""
+    first = untracked_record()
+    first["order_status"] = None
+    first["order_id"] = "302-1111111-1111111"
+    second = untracked_record()
+    second["order_status"] = None
+    second["order_id"] = "302-2222222-2222222"
+    second["items"] = ["A", "B"]
+    with caplog.at_level(logging.WARNING):
+        assert resolve_status(first) is ParcelStatus.UNKNOWN
+        assert resolve_status(second) is ParcelStatus.UNKNOWN
+    assert "placed on an unreadable date (1 item)" in caplog.text
+    assert "placed on an unreadable date (2 items)" in caplog.text
+    assert "302-" not in caplog.text
+    assert "Example Widget" not in caplog.text
 
 
 def test_unseen_wording_with_no_tracking_is_unknown_and_reported_masked(caplog):

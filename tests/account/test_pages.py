@@ -651,6 +651,7 @@ def test_record_with_a_tracking_page():
     assert record["order_status"] == "Delivered 3 October"
     assert record["track_path"] == path
     assert record["items"] == ["Example Widget, Blue"]
+    assert record["placed_on"] == "2026-10-02"
     assert len(record["events"]) == 4
 
 

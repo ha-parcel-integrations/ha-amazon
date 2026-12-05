@@ -229,10 +229,32 @@ def _resolve_without_milestone(raw: dict, milestone: str | None) -> ParcelStatus
     # unknown rather than being guessed to be a parcel that is on its way.
     newest = events[0].get("message") if events else None
     order_text = re.sub(r"\d+", "#", raw.get("order_status") or "")
+    if not (milestone or newest or order_text):
+        _warn_empty_line(raw)
+        return ParcelStatus.UNKNOWN
     _warn_unmapped_status(
         f"milestone={milestone} event={newest} order_status={order_text}"
     )
     return ParcelStatus.UNKNOWN
+
+
+def _warn_empty_line(raw: dict) -> None:
+    """Report a line with nothing to read, so the user can find the order (#93).
+
+    Without a status there is no wording to quote, so the warning names the
+    order date and item count instead: enough to spot the order in the
+    account, no id and no title.
+    """
+    items = len(raw.get("items") or [])
+    placed = raw.get("placed_on") or "on an unreadable date"
+    warn_once(
+        f"empty-line={raw.get('order_id')}:{raw.get('shipment_id')}"
+        f":{raw.get('package_id')}",
+        f"An Amazon order placed {placed} ({items} item"
+        f"{'' if items == 1 else 's'}) shows no status and no tracking page, so"
+        " it is not listed as incoming. If that order is a parcel on its way,"
+        " tell us what Amazon shows for it.",
+    )
 
 
 def parse_iso(value: str | None) -> datetime | None:
