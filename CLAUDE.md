@@ -195,7 +195,8 @@ the structured state a response carries over anything meant for display.
   per shipment with its order date (`raw["placed_on"]`) and item count
   instead (#93): no id or title, but enough to find the order. Cancelled,
   returned and refunded lines are skipped at parse time. The vocabulary has a
-  confirmed table (English, plus the Dutch seen on amazon.com.be and amazon.nl, the French
+  confirmed table (English, plus the Dutch seen on amazon.com.be and amazon.nl, including the
+  `retourzending gestart`/`voltooid` return lines, #94, the French
   seen on amazon.fr, the German delivered wording a reporter confirmed on
   amazon.de, and amazon.es's `llega`/`llegará`, which are `in_transit` like
   `arriving` because they show before the parcel leaves the depot, and

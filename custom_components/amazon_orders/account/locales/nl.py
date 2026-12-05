@@ -12,6 +12,8 @@ LOCALE = Locale(
         "wordt bezorgd op woensdag": ParcelStatus.IN_TRANSIT,
         "wordt bezorgd op donderdag": ParcelStatus.IN_TRANSIT,
         "wordt bezorgd tussen": ParcelStatus.IN_TRANSIT,
+        "retourzending gestart": SKIP,
+        "retourzending voltooid": SKIP,
     },
     status_plausible={
         "verwacht": ParcelStatus.IN_TRANSIT,

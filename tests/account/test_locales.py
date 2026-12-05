@@ -33,6 +33,8 @@ from custom_components.amazon_orders.const import ParcelStatus
         ("Wordt bezorgd op woensdag", ParcelStatus.IN_TRANSIT),
         ("Wordt bezorgd op donderdag", ParcelStatus.IN_TRANSIT),
         ("Wordt bezorgd tussen 3 december en 5 december", ParcelStatus.IN_TRANSIT),
+        ("Retourzending gestart", SKIP),
+        ("Retourzending voltooid", SKIP),
         ("Livré : 7 octobre", ParcelStatus.DELIVERED),
         ("Livré aujourd'hui", ParcelStatus.DELIVERED),
         (
