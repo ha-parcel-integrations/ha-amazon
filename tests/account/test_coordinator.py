@@ -3,6 +3,7 @@
 The parcel mapping itself is covered by ``test_parcels.py``.
 """
 
+import asyncio
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -23,6 +24,8 @@ from ..fakes import fake_client
 from ..payloads import (
     ACTIVE_CODE,
     COUNTRY,
+    DELIVERED_SHIPMENT,
+    FAKE_PHOTO_URL,
     ORDER_ID,
     active_record,
     delivered_record,
@@ -534,8 +537,79 @@ async def test_tracking_pages_are_stored_and_restored(hass, hass_storage):
     await coordinator._async_update_data()
     await coordinator._async_update_data()
     await hass.async_block_till_done()
-    assert hass_storage[key]["data"] == {"lines": [], "track_paths": client.track_paths}
+    assert hass_storage[key]["data"] == {
+        "lines": [],
+        "track_paths": client.track_paths,
+        "final": [],
+    }
     client.restore_track_paths.assert_called_once()
+
+
+async def test_finished_shipments_are_stored_and_restored(hass, hass_storage):
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title=COUNTRY,
+        unique_id=COUNTRY,
+        data={"country": COUNTRY, "refresh_token": "token", "device_serial": "SERIAL"},
+        options={
+            CONF_DELIVERED_FILTER_TYPE: "parcels",
+            CONF_DELIVERED_FILTER_AMOUNT: 1,
+        },
+    )
+    entry.add_to_hass(hass)
+    key = f"{DOMAIN}.business_lines.{entry.entry_id}"
+    older = {
+        **delivered_record("AMZNL000000000009"),
+        "shipment_id": "SHIPolder01",
+        "order_status": "Delivered 1 October",
+        "delivered_on": "2026-10-01",
+    }
+    stored = [
+        [ORDER_ID, DELIVERED_SHIPMENT, "1", delivered_record(), True],
+        [ORDER_ID, "SHIPolder01", "1", older, True],
+    ]
+    hass_storage[key] = {"version": 1, "key": key, "data": {"final": stored}}
+    client = fake_client()
+    client.async_get_parcels.return_value = []
+    client.final_shipments = stored
+    coordinator = AmazonCoordinator(hass, client, entry)
+
+    await coordinator._async_update_data()
+    client.restore_final_shipments.assert_called_once_with(stored)
+    # Only the photo the delivered list shows is worth a page.
+    client.limit_photo_rereads.assert_called_once_with(
+        {(ORDER_ID, DELIVERED_SHIPMENT, "1")}
+    )
+
+    client.final_shipments = stored[:1]
+    await coordinator._async_update_data()
+    await hass.async_block_till_done()
+    assert hass_storage[key]["data"]["final"] == stored[:1]
+    client.restore_final_shipments.assert_called_once()
+
+
+async def test_the_first_refresh_downloads_photos_without_waiting(hass):
+    entry = _entry()
+    entry.add_to_hass(hass)
+    client = fake_client()
+    client.async_get_parcels.return_value = [delivered_record()]
+    client.delivery_photo_url.return_value = FAKE_PHOTO_URL
+    fetched = asyncio.Event()
+
+    async def fetch(url):
+        await fetched.wait()
+        return b"jpeg", "image/jpeg"
+
+    client.async_fetch_photo.side_effect = fetch
+    coordinator = AmazonCoordinator(hass, client, entry)
+
+    await coordinator._async_update_data()
+    [photo] = coordinator.photos.values()
+    assert photo.content is None
+
+    fetched.set()
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert photo.content == b"jpeg"
 
 
 # ---------------------------------------------------------------------------

@@ -923,6 +923,64 @@ async def test_a_remembered_tracking_page_is_forgotten_with_its_shipment():
     assert [path[1] for path in client.track_paths] == ["SHIPdone001"]
 
 
+async def test_finished_shipments_survive_a_restart_without_a_reread():
+    session = _session(_delivered_tile("SHIPdone001"))
+    _shipment(session, "SHIPdone001", events=DELIVERED_EVENTS)
+    before = _client(session)
+    [first] = await before.async_get_parcels()
+    stored = before.final_shipments
+    assert [item[:3] for item in stored] == [[ORDER_ID, "SHIPdone001", "1"]]
+    assert stored[0][4] is False
+
+    after = _client(session)
+    after.restore_final_shipments([*stored, ["junk"], [1, 2, 3, {}, True], "x"])
+    assert after.final_shipments == stored
+    session.calls.clear()
+
+    assert await after.async_get_parcels() == [first]
+    assert not any("SHIPdone001" in url for _, url, _ in session.calls)
+
+
+async def test_a_restored_shipment_with_a_photo_is_read_once_more_for_a_fresh_link():
+    session = _session(_delivered_tile("SHIPdone001"))
+    _shipment(
+        session, "SHIPdone001", events=DELIVERED_EVENTS, delivery_photo=FAKE_PHOTO_URL
+    )
+    before = _client(session)
+    await before.async_get_parcels()
+    stored = before.final_shipments
+    assert stored[0][4] is True
+
+    after = _client(session)
+    after.restore_final_shipments(stored)
+    [record] = await after.async_get_parcels()
+    assert after.delivery_photo_url(_shipment_of(record)) == FAKE_PHOTO_URL
+
+    session.calls.clear()
+    await after.async_get_parcels()
+    assert not any("SHIPdone001" in url for _, url, _ in session.calls)
+
+
+async def test_a_restored_photo_the_delivered_list_hides_is_not_read_again():
+    session = _session(_delivered_tile("SHIPdone001"))
+    _shipment(
+        session, "SHIPdone001", events=DELIVERED_EVENTS, delivery_photo=FAKE_PHOTO_URL
+    )
+    before = _client(session)
+    await before.async_get_parcels()
+
+    after = _client(session)
+    after.restore_final_shipments(before.final_shipments)
+    after.limit_photo_rereads(set())
+    session.calls.clear()
+    [record] = await after.async_get_parcels()
+
+    assert not any("SHIPdone001" in url for _, url, _ in session.calls)
+    assert after.delivery_photo_url(_shipment_of(record)) is None
+    # Still remembered, so a wider delivered list reads it after a restart.
+    assert after.final_shipments[0][4] is True
+
+
 async def test_shipments_that_left_the_orders_page_are_forgotten():
     session = _session(_delivered_tile("SHIPdone001"))
     _shipment(session, "SHIPdone001", events=DELIVERED_EVENTS)
@@ -934,7 +992,18 @@ async def test_shipments_that_left_the_orders_page_are_forgotten():
     session.add("GET", "/gp/css/order-history", FakeResponse(200, orders_page()))
 
     assert await client.async_get_parcels() == []
-    assert not client._final and not client._last
+    assert not client._last
+    # An empty list may be a bad page, and finished shipments are stored.
+    assert client._final
+
+    session.add(
+        "GET",
+        "/your-orders/orders",
+        FakeResponse(200, orders_page(_delivered_tile("SHIPdone002"))),
+    )
+    _shipment(session, "SHIPdone002", events=DELIVERED_EVENTS)
+    await client.async_get_parcels()
+    assert [key[1] for key in client._final] == ["SHIPdone002"]
 
 
 # ---------------------------------------------------------------------------

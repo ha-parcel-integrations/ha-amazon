@@ -221,6 +221,7 @@ class AmazonCoordinator(DataUpdateCoordinator[list[dict]]):
         self._business_store = business_lines_store(hass, entry.entry_id)
         self._business_saved: list[list[str]] | None = None
         self._track_paths_saved: list[list[str]] = []
+        self._final_saved: list[list[Any]] = []
         # Every parcel of the last poll, handed-off ones included, so the
         # hand-off can run again once Home Assistant has started.
         self._all_parcels: list[dict] = []
@@ -313,6 +314,10 @@ class AmazonCoordinator(DataUpdateCoordinator[list[dict]]):
             _LOGGER.debug("Could not fetch a delivery photo: %s", type(err).__name__)
         return photo
 
+    async def _async_load_photos(self, barcodes: list[str]) -> None:
+        for barcode in barcodes:
+            await self.async_load_photo(barcode)
+
     async def _async_sync_photos(self) -> None:
         """Have every delivered parcel's photo in place before events fire.
 
@@ -330,8 +335,14 @@ class AmazonCoordinator(DataUpdateCoordinator[list[dict]]):
                     known if known and known.content else DeliveryPhoto(url)
                 )
         self.photos = photos
-        for barcode in photos:
-            await self.async_load_photo(barcode)
+        if self._known_state is None:
+            # The first refresh fires no events, so nothing waits on the bytes:
+            # downloading them must not hold up Home Assistant's start (#95).
+            self.config_entry.async_create_background_task(
+                self.hass, self._async_load_photos(list(photos)), "amazon photos"
+            )
+        else:
+            await self._async_load_photos(list(photos))
         if self._photo_entity_sync is not None:
             await self._photo_entity_sync()
 
@@ -400,6 +411,9 @@ class AmazonCoordinator(DataUpdateCoordinator[list[dict]]):
             self._client.restore_business_lines(self._business_saved)
             self._track_paths_saved = list(stored.get("track_paths", []))
             self._client.restore_track_paths(self._track_paths_saved)
+            self._final_saved = list(stored.get("final", []))
+            self._client.restore_final_shipments(self._final_saved)
+            self._client.limit_photo_rereads(self._shown_shipments(self._final_saved))
         try:
             raws = await self._client.async_get_parcels()
         except AmazonAuthError as err:
@@ -417,12 +431,18 @@ class AmazonCoordinator(DataUpdateCoordinator[list[dict]]):
         self._consecutive_429 = 0
         lines = self._client.business_lines
         paths = self._client.track_paths
-        if lines != self._business_saved or paths != self._track_paths_saved:
+        final = self._client.final_shipments
+        if (
+            lines != self._business_saved
+            or paths != self._track_paths_saved
+            or final != self._final_saved
+        ):
             await self._business_store.async_save(
-                {"lines": lines, "track_paths": paths}
+                {"lines": lines, "track_paths": paths, "final": final}
             )
             self._business_saved = lines
             self._track_paths_saved = paths
+            self._final_saved = final
 
         include_history = self._include_history
         self._all_parcels = [
@@ -436,6 +456,20 @@ class AmazonCoordinator(DataUpdateCoordinator[list[dict]]):
         )
         self.last_success_time = datetime.now(timezone.utc)
         return await self._async_publish()
+
+    def _shown_shipments(self, stored: list[list[Any]]) -> set[tuple[Any, Any, Any]]:
+        """Return the stored shipments the delivered list shows, by its retention."""
+        delivered = []
+        for item in stored:
+            if isinstance(item, list) and len(item) == 5 and isinstance(item[3], dict):
+                parcel = normalize_parcel(item[3])
+                if parcel["delivered"]:
+                    delivered.append(parcel)
+        shown = apply_delivered_filter(
+            sort_parcels_by_ts(delivered, "delivered_at", descending=True),
+            self.config_entry,
+        )
+        return {_shipment(parcel) for parcel in shown}
 
     async def async_hand_off_after_start(self) -> None:
         """Run the hand-off on the last poll once Home Assistant has started."""

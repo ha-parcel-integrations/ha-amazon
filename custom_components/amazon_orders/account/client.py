@@ -118,8 +118,14 @@ class AmazonClient:
         self._api_host: str | None = None
         self._landed_on = ""
         self._requests = 0
-        # Shipments read in full once delivered are never fetched again.
+        # Shipments read in full once delivered are never fetched again, not
+        # even after a restart: they are stored with the entry (#95).
         self._final: dict[_ShipmentKey, dict[str, Any]] = {}
+        # Final shipments whose page had a delivery photo. The link dies a few
+        # days after the read and is never stored, so after a restart these
+        # are read once more for a fresh one.
+        self._photo_finals: set[_ShipmentKey] = set()
+        self._photo_rereads: set[_ShipmentKey] = set()
         # Last record and read time per shipment, so a capped cycle can
         # rotate through the rest without a barcode flipping in between.
         self._last: dict[_ShipmentKey, tuple[dict[str, Any], datetime]] = {}
@@ -401,6 +407,38 @@ class AmazonClient:
             and all(isinstance(part, str) for part in path)
         }
 
+    @property
+    def final_shipments(self) -> list[list[Any]]:
+        """The delivered shipments read in full, in a shape that can be stored."""
+        return [
+            [*key, record, key in self._photo_finals]
+            for key, record in self._final.items()
+        ]
+
+    def restore_final_shipments(self, shipments: list[list[Any]]) -> None:
+        """Take back the delivered shipments read before a restart."""
+        final: dict[_ShipmentKey, dict[str, Any]] = {}
+        photos: set[_ShipmentKey] = set()
+        for item in shipments:
+            if not (
+                isinstance(item, list)
+                and len(item) == 5
+                and all(isinstance(part, str) for part in item[:3])
+                and isinstance(item[3], dict)
+            ):
+                continue
+            key = (item[0], item[1], item[2])
+            final[key] = item[3]
+            if item[4] is True:
+                photos.add(key)
+        self._final = final
+        self._photo_finals = photos
+        self._photo_rereads = set(photos)
+
+    def limit_photo_rereads(self, shipments: set[tuple[Any, Any, Any]]) -> None:
+        """Read again only the restored shipments whose photo will be shown."""
+        self._photo_rereads &= shipments
+
     def _carry_business_line(self, tile: OrderTile) -> OrderTile:
         """Keep a Business parcel's shipment once its card reads as delivered."""
         line = (tile.order_id, tile.title)
@@ -660,11 +698,13 @@ class AmazonClient:
         groups: dict[_ShipmentKey, list[OrderTile]] = {}
         for tile in tiles:
             groups.setdefault(tile.key, []).append(tile)
-        self._final = {k: v for k, v in self._final.items() if k in groups}
         self._last = {k: v for k, v in self._last.items() if k in groups}
         self._undated = {k: v for k, v in self._undated.items() if k in groups}
         self._throttled = {k: v for k, v in self._throttled.items() if k in groups}
         if groups:  # An empty list may be a bad page, not an empty account.
+            self._final = {k: v for k, v in self._final.items() if k in groups}
+            self._photo_finals &= set(groups)
+            self._photo_rereads &= set(groups)
             self._track_paths = {
                 k: v for k, v in self._track_paths.items() if k in groups
             }
@@ -674,7 +714,7 @@ class AmazonClient:
         work: list[_ShipmentKey] = []
         for key, group in groups.items():
             lead = group[0]
-            if key in self._final:
+            if key in self._final and key not in self._photo_rereads:
                 continue
             if (
                 lead.delivered
@@ -710,10 +750,18 @@ class AmazonClient:
                 continue
             refused_in_a_row = 0
             self._throttled.pop(key, None)
+            self._photo_rereads.discard(key)
             self._last[key] = (record, datetime.now(timezone.utc))
             if self._is_final(key, groups[key], record, today):
                 self._final[key] = record
                 self._undated.pop(key, None)
+                if key in self._photo_urls:
+                    self._photo_finals.add(key)
+                else:
+                    self._photo_finals.discard(key)
+            else:
+                self._final.pop(key, None)
+                self._photo_finals.discard(key)
 
         self._listing_complete = all(
             key in self._last or key in self._throttled for key in work

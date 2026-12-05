@@ -179,6 +179,11 @@ what your tracked parcels are actually doing:
 - A small, fixed per-hub offset is added on top, so not every Amazon
   hub out there polls at exactly the same second.
 
+A parcel that is delivered and fully read is remembered across restarts, so
+starting Home Assistant only reads the parcels still on their way. The one
+exception is a delivered parcel with a photo in the delivered list: its page is
+read once more for the photo, because Amazon's link to it expires.
+
 When the tracking page predicts a delivery window (amazon.fr shows one for a
 parcel out for delivery, for example "14:00 - 16:30"; amazon.de writes
 "Ankunft heute 7h – 13h", or "Now arriving today 3 pm - 6 pm" in English), it fills `planned_from` /
@@ -258,6 +263,7 @@ Things to know:
 
 - **Only Amazon's own fleet.** A parcel carried by Dragonfly, DHL or Colis Privé has no photo and no entity.
 - **It lasts as long as the parcel is in the delivered list** (see the retention option). The entity then goes away.
+- **Right after Home Assistant starts, the photo can take a moment to load.** It is downloaded in the background so it doesn't hold up the start.
 - **The photo has to be on the tracking page at the moment the parcel reads as delivered.** Amazon Business parcels that are delivered don't load that page, so they usually have no photo.
 
 ## Stops away

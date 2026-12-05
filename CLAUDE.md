@@ -146,7 +146,11 @@ the structured state a response carries over anything meant for display.
   counted and never waits;
   a delivered shipment is cached once it has a delivery date, or from the day
   after it first read as delivered without one; nothing delivered longer ago than
-  `DELIVERED_LOOKBACK_DAYS` is followed). The **idle tier**
+  `DELIVERED_LOOKBACK_DAYS` is followed). The cache (`client._final`) is
+  persisted in the Business-lines store (key `final`, #95): re-reading every
+  delivered shipment after a restart made the first refresh hold up Home
+  Assistant's start for ~37 s on a busy account. Like `track_paths` it is
+  pruned to listed shipments, never by an empty list. The **idle tier**
   (`IDLE_INTERVAL_MINUTES`) is a local divergence from the suite's tiers
   because every poll costs several requests. So is the **due-today hot
   tier** (#90): an `in_transit` or `out_for_delivery` parcel whose window lies
@@ -340,9 +344,15 @@ the structured state a response carries over anything meant for display.
   coordinator listener. And the link dies about 72 h after we read the page, while
   a delivered shipment enters `client._final` and is never re-read, so the bytes
   are downloaded straight away and kept in memory (only for parcels the delivered
-  list shows). A restart re-reads the page and so gets a fresh link. A card that
-  appears only after the parcel went final is not seen until a restart: no capture
-  has shown that lag, so a shipment isn't held back for it.
+  list shows). The link is never stored: a persisted final shipment carries only
+  a had-a-photo flag, and after a restart exactly those whose parcel the
+  delivered list shows (`limit_photo_rereads`, by the retention option) are read
+  once more for a fresh link. The first refresh downloads the bytes in a
+  background task, not before setup returns: it fires no events, and the image
+  entity fetches a missing photo itself; every later refresh still waits for them. A card that
+  appears only after the parcel went final is never seen, a restart included
+  (only a shipment that already had one is read again): no capture has shown
+  that lag, so a shipment isn't held back for it.
 - **The timeline is in the account's language.** A locale's `events` holds only wording
   a real account has shown (English, plus Dutch, German and French from the
   Belgian, German and French storefronts) — unlike
