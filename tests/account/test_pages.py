@@ -996,6 +996,16 @@ def test_delivered_pop_page_picks_ship_track_over_the_feedback_survey():
     assert parse_track_link(page, DELIVERED_SHIPMENT) == path
 
 
+def test_order_details_link_a_delivered_shipment_in_the_progress_tracker_form():
+    """amazon.nl's order details for a delivered line link no ship-track page."""
+    path = progress_tracker_path(DELIVERED_SHIPMENT)
+    page = (
+        f'<html><body><a href="{FEEDBACK_PATH}">survey</a>'
+        f'<a href="{path.replace("&", "&amp;")}">Track package</a></body></html>'
+    )
+    assert parse_track_link(page, DELIVERED_SHIPMENT) == path
+
+
 def test_french_tracking_page_reads_carrier_tracking_id_and_timeline(caplog):
     page = track_page(
         tracking_id=ACTIVE_CODE,

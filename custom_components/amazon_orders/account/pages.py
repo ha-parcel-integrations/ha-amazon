@@ -63,7 +63,11 @@ _DAY_MONTH_RE = re.compile(
 _MONTH_DAY_RE = re.compile(
     r"(?P<month>[^\W\d_]+)\.?\s+(?P<day>\d{1,2})(?:,?\s+(?P<year>\d{4}))?"
 )
-_TRACK_LINK_RE = re.compile(r'href="([^"]*/ship-track\?[^"]*)"')
+# amazon.nl's order details link a delivered shipment's tracking page in the
+# progress-tracker form; a sub-path (the delivery survey) never matches.
+_TRACK_LINK_RE = re.compile(
+    r'href="([^"]*/(?:ship-track|progress-tracker/package)\?[^"]*)"'
+)
 # A sub-path such as the delivery-feedback survey is not a tracking page.
 _TRACK_PAGE_PATH_RE = re.compile(
     r"/(?:progress-tracker/package|gp/your-account/ship-track)(?:/ref=[^/]*)?/?$"

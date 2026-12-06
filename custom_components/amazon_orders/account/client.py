@@ -518,6 +518,11 @@ class AmazonClient:
             ):
                 continue
             key = (item[0], item[1], item[2])
+            # Read before its tracking link was recognised: read once more.
+            if not item[3].get("track_path") and item[3].get("barcode_source") != (
+                "tracking_id"
+            ):
+                continue
             final[key] = item[3]
             if item[4] is True:
                 photos.add(key)

@@ -947,6 +947,22 @@ async def test_finished_shipments_survive_a_restart_without_a_reread():
     assert not any("SHIPdone001" in url for _, url, _ in session.calls)
 
 
+async def test_a_restored_shipment_without_a_tracking_page_is_read_once_more():
+    session = _session(_delivered_tile("SHIPdone001"))
+    _shipment(session, "SHIPdone001", tracked=False)
+    before = _client(session)
+    await before.async_get_parcels()
+    stored = before.final_shipments
+    assert stored and stored[0][3]["track_path"] is None
+
+    after = _client(session)
+    after.restore_final_shipments(stored)
+    session.calls.clear()
+    await after.async_get_parcels()
+
+    assert any("SHIPdone001" in url for _, url, _ in session.calls)
+
+
 async def test_the_order_page_names_the_receiver_without_a_tracking_page():
     session = _session(_delivered_tile("SHIPdone001"))
     session.add(
