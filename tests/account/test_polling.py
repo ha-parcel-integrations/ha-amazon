@@ -1,9 +1,8 @@
-"""Tests for Section 2.2's dynamic, status-driven polling algorithm
-(account-based model).
+"""Tests for the dynamic, status-driven polling algorithm (account-based model).
 
 Pure-function tests for the tiering/scheduling helpers, plus a few
 integration checks that ``_async_update_data`` wires them up: the account
-never fully stops, and a 429 triggers the Section 3 backoff.
+never fully stops, and a 429 triggers the backoff.
 """
 
 from datetime import datetime, timedelta, timezone
@@ -342,7 +341,7 @@ async def test_503_is_backed_off_like_a_429(hass):
 
 
 async def test_non_429_api_error_still_propagates(hass):
-    """The existing 5xx-is-not-caught behaviour must survive Section 3's addition."""
+    """A 5xx is not caught: the base class turns it into a failed update."""
     entry = _entry()
     entry.add_to_hass(hass)
     client = fake_client()

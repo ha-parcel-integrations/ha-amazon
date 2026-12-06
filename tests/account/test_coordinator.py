@@ -423,11 +423,13 @@ async def test_losing_the_eta_is_silent(hass, monkeypatch):
     assert events == []
 
 
-async def test_delivered_codes_are_always_empty(hass):
+async def test_skipped_from_fetch_counts_the_final_shipments(hass):
     entry = _entry()
     entry.add_to_hass(hass)
-    coordinator = AmazonCoordinator(hass, AsyncMock(), entry)
-    assert coordinator.delivered_codes == set()
+    client = AsyncMock()
+    client.final_count = 3
+    coordinator = AmazonCoordinator(hass, client, entry)
+    assert coordinator.skipped_from_fetch == 3
 
 
 async def test_device_id_is_resolved_once(hass):

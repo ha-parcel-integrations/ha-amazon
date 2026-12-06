@@ -133,7 +133,8 @@ async def _post_api(
         except (aiohttp.ClientError, TimeoutError) as err:
             last_error = err
     if not statuses:
-        assert last_error is not None
+        if last_error is None:
+            raise AmazonApiError("no API host answered")
         raise last_error
     if all(_is_rejection(status) for status in statuses):
         raise AmazonAuthError(f"HTTP {statuses[-1]}", status_code=statuses[-1])

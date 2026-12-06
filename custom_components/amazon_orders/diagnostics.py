@@ -60,7 +60,7 @@ async def async_get_config_entry_diagnostics(
             "incoming_active": len(coordinator.data or []),
             "delivered": len(coordinator.delivered or []),
             "unresolved": len(coordinator.unresolved or []),
-            "skipped_from_fetch": len(coordinator.delivered_codes),
+            "skipped_from_fetch": coordinator.skipped_from_fetch,
         },
         "polling": {
             "tier_minutes": coordinator.current_tier_minutes,

@@ -692,7 +692,8 @@ def belongs_to_shipment(
     return not linked or linked == shipment_id
 
 
-def _full_page_state(page: str) -> dict[str, Any]:
+def read_page_state(page: str) -> dict[str, Any]:
+    """Return a page's embedded state, private keys included, or ``{}``."""
     match = _STATE_RE.search(page)
     if not match:
         return {}
@@ -701,11 +702,6 @@ def _full_page_state(page: str) -> dict[str, Any]:
     except ValueError:
         return {}
     return state if isinstance(state, dict) else {}
-
-
-def _page_state(page: str) -> dict[str, Any]:
-    state = _full_page_state(page)
-    return _drop_private(state)
 
 
 def _stops_away(state: dict[str, Any]) -> int | None:
@@ -732,7 +728,12 @@ def _stops_away(state: dict[str, Any]) -> int | None:
 
 def page_timezone(page: str) -> str | None:
     """Return the IANA zone name a ship-track page declares, if any."""
-    name = _page_state(page).get("timezone")
+    return state_timezone(read_page_state(page))
+
+
+def state_timezone(state: dict[str, Any]) -> str | None:
+    """Return the IANA zone name a page's state declares, if any."""
+    name = state.get("timezone")
     return name if isinstance(name, str) else None
 
 
@@ -1083,12 +1084,19 @@ def parse_ship_to(page: str) -> dict[str, str | None]:
     }
 
 
-def parse_track_page(page: str, today: date, zone: tzinfo | None) -> TrackInfo:
+def parse_track_page(
+    page: str,
+    today: date,
+    zone: tzinfo | None,
+    full_state: dict[str, Any] | None = None,
+) -> TrackInfo:
     """Parse a ship-track page into carrier, tracking id, state and timeline.
 
-    ``zone`` is the page's zone, resolved by the client off the event loop.
+    ``zone`` is the page's zone, resolved by the client off the event loop;
+    ``full_state`` is the page's state when the client already read it.
     """
-    full_state = _full_page_state(page)
+    if full_state is None:
+        full_state = read_page_state(page)
     state = _drop_private(full_state)
     header = _CARRIER_HEADER_RE.search(page)
     carrier_header = header.group(1) if header and header.group(1) else None
@@ -1101,9 +1109,7 @@ def parse_track_page(page: str, today: date, zone: tzinfo | None) -> TrackInfo:
     tracking_id = state.get("trackingId") or (
         tracking_match.group(1) if tracking_match else None
     )
-    page_zone = state.get("timezone")
-    if not isinstance(page_zone, str):
-        page_zone = None
+    page_zone = state_timezone(state)
     return TrackInfo(
         tracking_id=str(tracking_id) if tracking_id else None,
         carrier_code=_ALIASES_FOLDED.get(carrier.group(1).lower(), carrier.group(1))

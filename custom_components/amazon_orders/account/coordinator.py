@@ -11,7 +11,7 @@ import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
-from typing import Any
+from typing import Any, NamedTuple
 
 import aiohttp
 from homeassistant.config_entries import ConfigEntry
@@ -40,7 +40,7 @@ from ..const import (
 )
 from ..contents import ContentsStore, normalize_code
 from ..handoff import HandOff
-from .client import AmazonClient
+from .client import AmazonClient, record_shipment
 from .errors import AmazonApiError, AmazonAuthError
 from .live import LiveTracker
 from .parcels import apply_delivered_filter, normalize_parcel, sort_parcels_by_ts
@@ -55,6 +55,20 @@ BACKOFF_CAP_SECONDS = 3600
 
 BUSINESS_LINES_VERSION = 1
 PHOTO_TIMEOUT_SECONDS = 30
+
+
+class _Known(NamedTuple):
+    """What a barcode looked like on the last poll, for the change events."""
+
+    status: ParcelStatus
+    planned_from: str | None
+    planned_to: str | None
+
+
+def _known(parcel: dict) -> _Known:
+    return _Known(
+        parcel["status"], parcel.get("planned_from"), parcel.get("planned_to")
+    )
 
 
 @dataclass
@@ -83,8 +97,7 @@ def business_lines_store(hass: HomeAssistant, entry_id: str) -> Store[dict]:
 
 def _shipment(parcel: dict) -> tuple[Any, Any, Any]:
     """Return the Amazon shipment a parcel is, whatever its barcode."""
-    raw = parcel["raw"]
-    return (raw.get("order_id"), raw.get("shipment_id"), raw.get("package_id"))
+    return record_shipment(parcel["raw"])
 
 
 def _identities(parcel: dict) -> list[tuple[Any, ...]]:
@@ -212,9 +225,9 @@ class AmazonCoordinator(DataUpdateCoordinator[list[dict]]):
             # base class, which every helper below relies on.
             config_entry=entry,
             name=DOMAIN,
-            # Recomputed at the end of every refresh (Section 2.2's tiering) —
-            # start with the hot cadence so the very first poll, right after
-            # setup, happens promptly regardless of what it finds.
+            # Recomputed at the end of every refresh (CLAUDE.md, Dynamic
+            # polling) — start with the hot cadence so the very first poll,
+            # right after setup, happens promptly regardless of what it finds.
             update_interval=timedelta(minutes=HOT_INTERVAL_MINUTES),
         )
         self._client = client
@@ -238,20 +251,17 @@ class AmazonCoordinator(DataUpdateCoordinator[list[dict]]):
         # Barcode -> delivery photo, for the parcels the delivered list shows.
         self.photos: dict[str, DeliveryPhoto] = {}
         self._photo_entity_sync: Callable[[], Awaitable[None]] | None = None
-        # Consecutive 429 responses, for the exponential backoff in Section 3.
-        # Reset to 0 on any success.
+        # Consecutive 429 responses, for the exponential backoff. Reset to 0
+        # on any success.
         self._consecutive_429 = 0
         # Last tier computed by _hottest_tier_minutes — surfaced in
         # diagnostics.
         self._current_tier_minutes: int | None = None
-        # barcode -> last seen ParcelStatus / (planned_from, planned_to).
-        # ``None`` on the first refresh so events are suppressed for parcels
-        # that already existed when the integration started — otherwise every
-        # restart would flood users with "registered" notifications.
-        self._known_state: dict[str, ParcelStatus] | None = None
-        self._known_delivery_times: dict[str, tuple[str | None, str | None]] | None = (
-            None
-        )
+        # barcode -> last seen (status, planned_from, planned_to). ``None`` on
+        # the first refresh so events are suppressed for parcels that already
+        # existed when the integration started — otherwise every restart would
+        # flood users with "registered" notifications.
+        self._known: dict[str, _Known] | None = None
         # Shipment or order line -> stand-in barcode of the last poll, so a
         # parcel whose stand-in turns into its tracking id is not announced a
         # second time.
@@ -298,9 +308,9 @@ class AmazonCoordinator(DataUpdateCoordinator[list[dict]]):
         return self._current_tier_minutes
 
     @property
-    def delivered_codes(self) -> set[str]:
-        """Always empty — nothing per-parcel to skip in the account model."""
-        return set()
+    def skipped_from_fetch(self) -> int:
+        """Delivered shipments read in full, so no poll loads them again."""
+        return self._client.final_count
 
     @property
     def listing_complete(self) -> bool:
@@ -364,7 +374,7 @@ class AmazonCoordinator(DataUpdateCoordinator[list[dict]]):
                     known if known and known.url == url else DeliveryPhoto(url)
                 )
         self.photos = photos
-        if self._known_state is None:
+        if self._known is None:
             # The first refresh fires no events, so nothing waits on the bytes:
             # downloading them must not hold up Home Assistant's start (#95).
             self.config_entry.async_create_background_task(
@@ -432,7 +442,7 @@ class AmazonCoordinator(DataUpdateCoordinator[list[dict]]):
         deliberately not caught — ``DataUpdateCoordinator`` turns those into
         a failed update and the wrapper above reschedules it. An expired session needs
         special handling, because retrying it forever would never recover; a
-        429 needs its own handling too, for the Section 3 backoff.
+        429 needs its own handling too, for the backoff.
         """
         if self._business_saved is None:
             stored = await self._business_store.async_load() or {}
@@ -506,18 +516,21 @@ class AmazonCoordinator(DataUpdateCoordinator[list[dict]]):
 
     async def _async_publish(self) -> list[dict]:
         """Split the last poll into the lists the entities show."""
-        normalized = await self.handoff.async_process(self._all_parcels)
-        # A line with no recognised status and no tracking id is not known to
-        # be a parcel on its way, so it must not count as incoming.
-        self.unresolved = [
-            parcel
-            for parcel in normalized
-            if parcel["status"] is ParcelStatus.UNKNOWN
-            and not parcel["raw"].get("tracking_id")
-        ]
-        normalized = [p for p in normalized if p not in self.unresolved]
-        active = [parcel for parcel in normalized if not parcel["delivered"]]
-        delivered = [parcel for parcel in normalized if parcel["delivered"]]
+        unresolved: list[dict] = []
+        active: list[dict] = []
+        delivered: list[dict] = []
+        for parcel in await self.handoff.async_process(self._all_parcels):
+            # A line with no recognised status and no tracking id is not known
+            # to be a parcel on its way, so it must not count as incoming.
+            if parcel["status"] is ParcelStatus.UNKNOWN and not parcel["raw"].get(
+                "tracking_id"
+            ):
+                unresolved.append(parcel)
+            elif parcel["delivered"]:
+                delivered.append(parcel)
+            else:
+                active.append(parcel)
+        self.unresolved = unresolved
 
         delivered_sorted = sort_parcels_by_ts(
             delivered, "delivered_at", descending=True
@@ -540,13 +553,8 @@ class AmazonCoordinator(DataUpdateCoordinator[list[dict]]):
             and parcel["raw"].get("barcode_source") == "shipment_key"
             for identity in _identities(parcel)
         }
-        self._known_state = {
-            parcel["barcode"]: parcel["status"]
-            for parcel in incoming
-            if parcel.get("barcode")
-        }
-        self._known_delivery_times = {
-            parcel["barcode"]: (parcel.get("planned_from"), parcel.get("planned_to"))
+        self._known = {
+            parcel["barcode"]: _known(parcel)
             for parcel in incoming
             if parcel.get("barcode")
         }
@@ -565,13 +573,13 @@ class AmazonCoordinator(DataUpdateCoordinator[list[dict]]):
         the capped fan-out has read every shipment once (after a restart it
         takes a few polls), a barcode turning up is one that existed before.
         """
-        if self._known_state is None or self._known_delivery_times is None:
+        if self._known is None:
             return
         present = {parcel.get("barcode") for parcel in parcels}
         complete = self._client.listing_complete
         for parcel in parcels:
             barcode = parcel.get("barcode")
-            if not barcode or barcode in self._known_state:
+            if not barcode or barcode in self._known:
                 continue
             old = next(
                 (
@@ -579,22 +587,14 @@ class AmazonCoordinator(DataUpdateCoordinator[list[dict]]):
                     for identity in _identities(parcel)
                     if (stand_in := self._stand_ins.get(identity)) is not None
                     and stand_in not in present
-                    and stand_in in self._known_state
+                    and stand_in in self._known
                 ),
                 None,
             )
             if old is not None:
-                self._known_state[barcode] = self._known_state[old]
-                if old in self._known_delivery_times:
-                    self._known_delivery_times[barcode] = self._known_delivery_times[
-                        old
-                    ]
+                self._known[barcode] = self._known[old]
             elif not complete:
-                self._known_state[barcode] = parcel["status"]
-                self._known_delivery_times[barcode] = (
-                    parcel.get("planned_from"),
-                    parcel.get("planned_to"),
-                )
+                self._known[barcode] = _known(parcel)
 
     def _fire_change_events(self, parcels: list[dict]) -> None:
         """Fire registered / status-changed / delivered / delivery-time events.
@@ -612,10 +612,9 @@ class AmazonCoordinator(DataUpdateCoordinator[list[dict]]):
         * an ETA going ``value → null`` is intentionally silent — the carrier
           just lost the window, which is not worth waking someone up for.
         """
-        if self._known_state is None:
+        if self._known is None:
             return
 
-        known_times = self._known_delivery_times or {}
         device_id = self._device_id()
 
         for parcel in parcels:
@@ -623,7 +622,8 @@ class AmazonCoordinator(DataUpdateCoordinator[list[dict]]):
             if not barcode:
                 continue
             new_status = parcel["status"]
-            if barcode not in self._known_state:
+            known = self._known.get(barcode)
+            if known is None:
                 if new_status != ParcelStatus.DELIVERED:
                     self.hass.bus.async_fire(
                         f"{DOMAIN}_parcel_registered",
@@ -631,7 +631,7 @@ class AmazonCoordinator(DataUpdateCoordinator[list[dict]]):
                     )
                 continue
 
-            if self._known_state[barcode] != new_status:
+            if known.status != new_status:
                 if new_status == ParcelStatus.DELIVERED:
                     self.hass.bus.async_fire(
                         f"{DOMAIN}_parcel_delivered",
@@ -643,12 +643,12 @@ class AmazonCoordinator(DataUpdateCoordinator[list[dict]]):
                         {
                             **parcel,
                             "device_id": device_id,
-                            "old_status": self._known_state[barcode],
+                            "old_status": known.status,
                             "new_status": new_status,
                         },
                     )
 
-            old_from, old_to = known_times.get(barcode, (None, None))
+            old_from, old_to = known.planned_from, known.planned_to
             new_from = parcel.get("planned_from")
             new_to = parcel.get("planned_to")
             from_changed = new_from is not None and new_from != old_from

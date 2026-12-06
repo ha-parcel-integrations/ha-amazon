@@ -357,7 +357,7 @@ def tracking_url(raw: dict) -> str | None:
     return f"https://www.{raw.get('domain')}{path}"
 
 
-def _delivered_at(raw: dict) -> str | None:
+def delivered_at(raw: dict) -> str | None:
     """When the shipment was delivered: the delivered event, else the day."""
     stamps = [
         (parsed, event["timestamp"])
@@ -542,7 +542,7 @@ def normalize_parcel(raw: dict, *, include_history: bool = False) -> dict:
         "status": status,
         "raw_status": _raw_status(raw),
         "delivered": delivered,
-        "delivered_at": _delivered_at(raw) if delivered else None,
+        "delivered_at": delivered_at(raw) if delivered else None,
         "planned_from": planned_from,
         "planned_to": planned_to,
         "pickup": is_pickup(

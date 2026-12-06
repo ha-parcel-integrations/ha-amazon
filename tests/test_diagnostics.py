@@ -36,7 +36,7 @@ def _entry(data: list[dict], delivered: list[dict]) -> MagicMock:
     coordinator.data = data
     coordinator.delivered = delivered
     coordinator.unresolved = []
-    coordinator.delivered_codes = set()
+    coordinator.skipped_from_fetch = 0
     coordinator.live = None
     return entry
 

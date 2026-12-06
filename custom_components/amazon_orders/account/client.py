@@ -17,7 +17,7 @@ import dataclasses
 import logging
 from datetime import date, datetime, timedelta, timezone, tzinfo
 from http.cookies import SimpleCookie
-from typing import Any
+from typing import Any, NamedTuple
 
 import aiohttp
 from homeassistant.util import dt as dt_util
@@ -55,7 +55,6 @@ from .pages import (
     looks_signed_out,
     orders_chunk_link,
     orders_page_link,
-    page_timezone,
     parse_business_cards,
     parse_business_shell,
     parse_live_location,
@@ -63,8 +62,10 @@ from .pages import (
     parse_order_tiles,
     parse_track_link,
     parse_track_page,
+    read_page_state,
+    state_timezone,
 )
-from .parcels import _delivered_at, resolve_status, warn_once
+from .parcels import delivered_at, resolve_status, warn_once
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -83,6 +84,14 @@ _ORDER_DETAILS_PATH = "/your-orders/order-details"
 _ShipmentKey = tuple[str, str, str]
 
 
+class _Read(NamedTuple):
+    """A shipment's last record, when it was read and the status it resolved to."""
+
+    record: dict[str, Any]
+    at: datetime
+    status: ParcelStatus
+
+
 async def _page_zone(name: str | None) -> tzinfo | None:
     """Resolve a tracking page's zone off the event loop; unusable means none."""
     if not name:
@@ -94,7 +103,8 @@ async def _page_zone(name: str | None) -> tzinfo | None:
         return None
 
 
-def _record_shipment(record: dict[str, Any]) -> tuple[Any, Any, Any]:
+def record_shipment(record: dict[str, Any]) -> tuple[Any, Any, Any]:
+    """Return the Amazon shipment a record is, whatever its barcode."""
     return (record.get("order_id"), record.get("shipment_id"), record.get("package_id"))
 
 
@@ -126,7 +136,7 @@ class AmazonClient:
         self._photo_rereads: set[_ShipmentKey] = set()
         # Last record and read time per shipment, so a capped cycle can
         # rotate through the rest without a barcode flipping in between.
-        self._last: dict[_ShipmentKey, tuple[dict[str, Any], datetime]] = {}
+        self._last: dict[_ShipmentKey, _Read] = {}
         # Day a shipment was first read as delivered without a delivery date.
         self._undated: dict[_ShipmentKey, date] = {}
         # When a shipment's own page last failed, so one page Amazon keeps
@@ -418,6 +428,11 @@ class AmazonClient:
         }
 
     @property
+    def final_count(self) -> int:
+        """How many delivered shipments are read in full and no longer fetched."""
+        return len(self._final)
+
+    @property
     def final_shipments(self) -> list[list[Any]]:
         """The delivered shipments read in full, in a shape that can be stored."""
         return [
@@ -469,13 +484,12 @@ class AmazonClient:
         lead_path = tiles[0].pop_path
         track_path: str | None = None
         track_page: str | None = None
-        if not tiles[0].follow:
-            pass  # A Business order page, which has no tracking on it.
-        elif is_track_page_path(lead_path):
+        # A Business order page is never followed: it has no tracking on it.
+        if tiles[0].follow and is_track_page_path(lead_path):
             # amazon.fr links an in-flight line straight to its tracking page.
             track_path = lead_path
             track_page = await self._fetch_track_page(lead_path)
-        else:
+        elif tiles[0].follow:
             shipment_id = tiles[0].shipment_id
             remembered = self._track_paths.get(tiles[0].key)
             # A path remembered before #61 may be another shipment's.
@@ -502,9 +516,10 @@ class AmazonClient:
         if track_page is not None:
             # Without a usable zone of its own, the page's times are the
             # user's: Home Assistant's zone, never naive.
-            zone = await _page_zone(page_timezone(track_page))
+            state = read_page_state(track_page)
+            zone = await _page_zone(state_timezone(state))
             track = parse_track_page(
-                track_page, today, zone or dt_util.get_default_time_zone()
+                track_page, today, zone or dt_util.get_default_time_zone(), state
             )
             # A line not yet dispatched has neither, legitimately.
             if (
@@ -531,7 +546,7 @@ class AmazonClient:
             self._domain, tiles, track_path, track, read_at=dt_util.now()
         )
         if track is not None and track.delivery_photo_url:
-            self._photo_urls[_record_shipment(record)] = track.delivery_photo_url
+            self._photo_urls[record_shipment(record)] = track.delivery_photo_url
         if track is not None and track.tracking_id and track.live_token and track_path:
             self._live[track.tracking_id] = (track_path, track.live_token)
         return record
@@ -588,9 +603,9 @@ class AmazonClient:
                 *kept["line_item_ids"],
                 *(i for i in record["line_item_ids"] if i not in kept["line_item_ids"]),
             ]
-            photo = self._photo_urls.get(_record_shipment(record))
+            photo = self._photo_urls.get(record_shipment(record))
             if photo:
-                self._photo_urls.setdefault(_record_shipment(kept), photo)
+                self._photo_urls.setdefault(record_shipment(kept), photo)
         return merged
 
     def delivery_photo_url(self, shipment: tuple[Any, Any, Any]) -> str | None:
@@ -657,18 +672,14 @@ class AmazonClient:
                 raise AmazonLiveRefusedError("live map answered no JSON") from err
 
     def _is_final(
-        self,
-        key: _ShipmentKey,
-        tiles: list[OrderTile],
-        record: dict[str, Any],
-        today: date,
+        self, key: _ShipmentKey, tiles: list[OrderTile], read: _Read, today: date
     ) -> bool:
         """Whether a shipment is delivered and needs no further reads.
 
         The milestone can say delivered before the order line carries the
         delivery date; reading it once more the next day picks that date up.
         """
-        status = resolve_status(record)
+        status = read.status
         # Waiting at a pickup point: its order line already reads delivered, but
         # the collection is still to come.
         if status is ParcelStatus.AT_PICKUP_POINT:
@@ -676,18 +687,16 @@ class AmazonClient:
         # The resolved status, so a parcel collected from a locker counts too.
         if not (tiles[0].delivered or status is ParcelStatus.DELIVERED):
             return False
-        if _delivered_at(record) is not None:
+        if delivered_at(read.record) is not None:
             return True
         return self._undated.setdefault(key, today) < today
 
     def _waiting_at_pickup_point(self, key: _ShipmentKey) -> bool:
         last = self._last.get(key)
-        return (
-            last is not None and resolve_status(last[0]) is ParcelStatus.AT_PICKUP_POINT
-        )
+        return last is not None and last.status is ParcelStatus.AT_PICKUP_POINT
 
     def _last_tried(self, key: _ShipmentKey) -> datetime | None:
-        tried = [self._last[key][1]] if key in self._last else []
+        tried = [self._last[key].at] if key in self._last else []
         if key in self._deferred:
             tried.append(self._deferred[key])
         return max(tried, default=None)
@@ -776,8 +785,10 @@ class AmazonClient:
             failed_in_a_row = 0
             self._deferred.pop(key, None)
             self._photo_rereads.discard(key)
-            self._last[key] = (record, datetime.now(timezone.utc))
-            if self._is_final(key, groups[key], record, today):
+            read = self._last[key] = _Read(
+                record, datetime.now(timezone.utc), resolve_status(record)
+            )
+            if self._is_final(key, groups[key], read, today):
                 self._final[key] = record
                 self._undated.pop(key, None)
                 if key in self._photo_urls:
@@ -796,9 +807,9 @@ class AmazonClient:
             if key in self._final:
                 records.append(self._final[key])
             elif key in self._last:
-                records.append(self._last[key][0])
+                records.append(self._last[key].record)
         records = self._merge_shared_tracking(records)
-        listed = {_record_shipment(record) for record in records}
+        listed = {record_shipment(record) for record in records}
         self._photo_urls = {
             shipment: url
             for shipment, url in self._photo_urls.items()

@@ -95,6 +95,7 @@ def fake_client() -> AsyncMock:
     client.track_paths = []
     client.restore_track_paths = MagicMock()
     client.final_shipments = []
+    client.final_count = 0
     client.restore_final_shipments = MagicMock()
     client.limit_photo_rereads = MagicMock()
     client.delivery_photo_url = MagicMock(return_value=None)
