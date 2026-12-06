@@ -353,7 +353,12 @@ the structured state a response carries over anything meant for display.
   delivered list shows (`limit_photo_rereads`, by the retention option) are read
   once more for a fresh link. The first refresh downloads the bytes in a
   background task, not before setup returns: it fires no events, and the image
-  entity fetches a missing photo itself; every later refresh still waits for them. A card that
+  entity fetches a missing photo itself; every later refresh still waits for them.
+  A photo object is kept while its link is the same, and one lock per photo
+  serialises the downloads, so the hand-off right after start waits for the
+  background download instead of starting a second one. A 4xx from the photo
+  host marks the link expired: it is not tried again until a re-read brings a
+  new link. A card that
   appears only after the parcel went final is never seen, a restart included
   (only a shipment that already had one is read again): no capture has shown
   that lag, so a shipment isn't held back for it.

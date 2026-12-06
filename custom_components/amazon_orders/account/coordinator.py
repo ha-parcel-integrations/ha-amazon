@@ -9,7 +9,7 @@ import asyncio
 import hashlib
 import logging
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
@@ -64,6 +64,11 @@ class DeliveryPhoto:
     url: str
     content: bytes | None = None
     content_type: str | None = None
+    # The signed link has expired; it never works again.
+    expired: bool = False
+    # One download at a time: the first refresh's background download and the
+    # hand-off right after start would otherwise both fetch the same photo.
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False, compare=False)
 
 
 def photo_unique_id(entry_id: str, barcode: str) -> str:
@@ -301,17 +306,24 @@ class AmazonCoordinator(DataUpdateCoordinator[list[dict]]):
     async def async_load_photo(self, barcode: str) -> DeliveryPhoto | None:
         """Return a parcel's photo, downloading it if that has not worked yet."""
         photo = self.photos.get(barcode)
-        if photo is None or photo.content is not None:
+        if photo is None or photo.content is not None or photo.expired:
             return photo
-        try:
-            async with asyncio.timeout(PHOTO_TIMEOUT_SECONDS):
-                (
-                    photo.content,
-                    photo.content_type,
-                ) = await self._client.async_fetch_photo(photo.url)
-        except (aiohttp.ClientError, TimeoutError, AmazonApiError) as err:
-            # Only the type: a client error's text carries the signed link.
-            _LOGGER.debug("Could not fetch a delivery photo: %s", type(err).__name__)
+        async with photo.lock:
+            if photo.content is not None or photo.expired:
+                return photo
+            try:
+                async with asyncio.timeout(PHOTO_TIMEOUT_SECONDS):
+                    (
+                        photo.content,
+                        photo.content_type,
+                    ) = await self._client.async_fetch_photo(photo.url)
+            except (aiohttp.ClientError, TimeoutError, AmazonApiError) as err:
+                status = err.status_code if isinstance(err, AmazonApiError) else None
+                photo.expired = status is not None and 400 <= status < 500
+                # Only the type: a client error's text carries the signed link.
+                _LOGGER.debug(
+                    "Could not fetch a delivery photo: %s", type(err).__name__
+                )
         return photo
 
     async def _async_load_photos(self, barcodes: list[str]) -> None:
@@ -332,7 +344,7 @@ class AmazonCoordinator(DataUpdateCoordinator[list[dict]]):
             if barcode and url:
                 known = self.photos.get(barcode)
                 photos[barcode] = (
-                    known if known and known.content else DeliveryPhoto(url)
+                    known if known and known.url == url else DeliveryPhoto(url)
                 )
         self.photos = photos
         if self._known_state is None:

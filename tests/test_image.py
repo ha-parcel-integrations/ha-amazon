@@ -1,5 +1,6 @@
 """Tests for the delivery-photo image entities and how events reach them."""
 
+import asyncio
 from unittest.mock import AsyncMock, patch
 
 import aiohttp
@@ -213,6 +214,43 @@ async def test_a_failed_download_keeps_the_entity_and_tries_again(hass, hass_cli
     response = await http.get(url)
     assert response.status == 200
     assert await response.read() == PHOTO
+
+
+async def test_an_expired_link_is_not_tried_again_every_poll(hass):
+    client = _client(delivered_record())
+    client.async_fetch_photo = AsyncMock(
+        side_effect=AmazonApiError("HTTP 403", status_code=403)
+    )
+    entry = await _setup(hass, client)
+    coordinator = entry.runtime_data.coordinator
+    await coordinator.async_refresh()
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+
+    client.async_fetch_photo.assert_awaited_once()
+    assert _photo_entities(hass, entry)
+
+
+async def test_a_download_in_flight_is_not_started_again(hass):
+    """The hand-off after start waits for the first refresh's download."""
+    client = _client(delivered_record())
+    gate = asyncio.Event()
+
+    async def slow_fetch(url):
+        await gate.wait()
+        return PHOTO, None
+
+    client.async_fetch_photo = AsyncMock(side_effect=slow_fetch)
+    entry = await _setup(hass, client)
+    coordinator = entry.runtime_data.coordinator
+    publish = hass.async_create_task(coordinator.async_hand_off_after_start())
+    await asyncio.sleep(0)
+    gate.set()
+    await publish
+    await hass.async_block_till_done()
+
+    client.async_fetch_photo.assert_awaited_once()
+    assert coordinator.photos[DELIVERED_CODE].content == PHOTO
 
 
 async def test_a_gone_photo_serves_nothing(hass, hass_client):
