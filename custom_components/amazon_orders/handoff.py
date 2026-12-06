@@ -13,6 +13,7 @@ import re
 from datetime import timedelta
 from typing import Any
 
+import voluptuous as vol
 from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import issue_registry as ir
@@ -144,7 +145,9 @@ class HandOff:
             await self._hass.services.async_call(
                 domain, SERVICE_TRACK_PARCEL, data, blocking=True
             )
-        except HomeAssistantError as err:
+        except (HomeAssistantError, vol.Invalid) as err:
+            # vol.Invalid: an older release of the carrier whose schema does not
+            # take one of the fields yet, which is no HomeAssistantError.
             _LOGGER.warning(
                 "The %s integration did not accept tracking code %s (%s)."
                 " Add it there by hand if you want it tracked by %s; it stays"

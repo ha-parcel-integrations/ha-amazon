@@ -534,7 +534,9 @@ which exposes more (delivery window, pickup point, full history).
   than one hub): one WARNING per code saying to add it by hand, fall back to
   showing it here, retry only after a reload.
 - **Implementation notes.** Delivered parcels are never handed off. Hand-off failures
-  catch `HomeAssistantError`, not just `ServiceValidationError`. The Repair
+  catch `HomeAssistantError`, not just `ServiceValidationError`, and
+  `vol.Invalid`: an older carrier release whose schema refuses a field raises
+  that, and it would otherwise fail every poll. The Repair
   issue is neither raised nor cleared while the option is off. The gate is
   `hass.state is CoreState.running`, not `hass.is_running` (true while still
   starting). The options and config-flow strings carry the option; the docs-site

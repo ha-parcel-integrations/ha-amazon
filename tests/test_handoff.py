@@ -3,6 +3,7 @@
 import logging
 from unittest.mock import AsyncMock, patch
 
+import voluptuous as vol
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
 from homeassistant.core import CoreState
 from homeassistant.exceptions import ServiceValidationError
@@ -54,7 +55,13 @@ def _entry(**options) -> MockConfigEntry:
     )
 
 
-def _register(hass, domain: str, service: str, error: Exception | None = None):
+def _register(
+    hass,
+    domain: str,
+    service: str,
+    error: Exception | None = None,
+    schema: vol.Schema | None = None,
+):
     """Stand in for a carrier integration's service; returns the call log."""
     calls: list[dict] = []
 
@@ -63,7 +70,7 @@ def _register(hass, domain: str, service: str, error: Exception | None = None):
         if error is not None:
             raise error
 
-    hass.services.async_register(domain, service, handler)
+    hass.services.async_register(domain, service, handler, schema=schema)
     return calls
 
 
@@ -330,6 +337,22 @@ async def test_a_refused_code_warns_once_and_stays_listed(hass, caplog):
     assert len(warnings) == 1
     assert warnings[0].levelno == logging.WARNING
     assert "by hand" in warnings[0].getMessage()
+
+
+async def test_a_carrier_schema_without_the_fields_keeps_the_poll_going(hass):
+    """An older carrier release refusing ``contents`` must not fail every poll."""
+    track = _register(
+        hass,
+        "dragonfly",
+        "track_parcel",
+        schema=vol.Schema({vol.Required("tracking_code"): str}),
+    )
+    entry, fetch = await _setup(hass, [_record()])
+    await _refresh(hass, entry, fetch, [_record()])
+
+    assert track == []
+    assert entry.runtime_data.coordinator.last_update_success
+    assert _incoming(hass) == "1"
 
 
 async def test_a_vanished_line_is_never_untracked(hass):
