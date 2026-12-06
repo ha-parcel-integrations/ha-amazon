@@ -167,7 +167,8 @@ the structured state a response carries over anything meant for display.
   rename, not a new parcel: the coordinator carries the stand-in's last state
   over (keyed on order, shipment and package, and on the order line id,
   because a line gains its shipment id only once it ships), so `registered` does not fire
-  twice. After a restart the capped fan-out needs a few polls to read every
+  twice. The user's `update_contents` text moves with it (the hand-off takes
+  it along), but only within one run: the stand-in mapping is not stored. After a restart the capped fan-out needs a few polls to read every
   shipment again; until `client.listing_complete`, a barcode that turns up
   counts as already known, so a busy account is not flooded with `registered`.
   Two shipments that come back with the same tracking id are one parcel

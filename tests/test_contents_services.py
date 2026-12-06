@@ -27,6 +27,7 @@ from .payloads import (
     DELIVERED_CODE,
     active_record,
     delivered_record,
+    untracked_record,
 )
 
 CLIENT = "custom_components.amazon_orders.account.client.AmazonClient"
@@ -85,6 +86,33 @@ def _contents(entry: MockConfigEntry, code: str) -> str | None:
 async def test_a_parcel_has_no_contents_without_a_stored_value(hass):
     entry = await _setup(hass)
     assert _contents(entry, ACTIVE_CODE) == CARRIER_TEXT
+
+
+async def test_the_text_set_on_a_stand_in_follows_it_to_its_tracking_id(hass):
+    stand_in = untracked_record()
+    entry = await _setup(hass, parcels=[stand_in])
+    coordinator = entry.runtime_data.coordinator
+    [parcel] = coordinator.data
+    await hass.services.async_call(
+        DOMAIN,
+        "update_contents",
+        {CONF_TRACKING_CODE: parcel["barcode"], "contents": "Running shoes"},
+        blocking=True,
+    )
+
+    shipped = {
+        **stand_in,
+        "barcode_source": "tracking_id",
+        "tracking_id": UNTRACKED,
+        "carrier_code": "DRAGONFLY",
+        "milestone": "SHIPPED",
+    }
+    with patch(f"{CLIENT}.async_get_parcels", new=AsyncMock(return_value=[shipped])):
+        await coordinator.async_refresh()
+        await hass.async_block_till_done()
+
+    assert _contents(entry, UNTRACKED) == "Running shoes"
+    assert coordinator.contents_store.get(parcel["barcode"]) is None
 
 
 async def test_update_contents_sets_replaces_and_clears(hass):

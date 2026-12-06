@@ -270,10 +270,27 @@ class AmazonCoordinator(DataUpdateCoordinator[list[dict]]):
     def _apply_contents(self, parcel: dict) -> dict:
         """Put the user's own contents text over the carrier's, when there is one."""
         barcode = parcel.get("barcode")
-        user_value = self.contents_store.get(barcode) if barcode else None
+        if not barcode:
+            return parcel
+        user_value = self.contents_store.get(barcode)
+        if user_value is None:
+            user_value = self._adopt_stand_in_contents(parcel, barcode)
         if user_value is not None:
             parcel["contents"] = user_value
         return parcel
+
+    def _adopt_stand_in_contents(self, parcel: dict, barcode: str) -> str | None:
+        """Move the text set on the parcel's stand-in over to its tracking id."""
+        for identity in _identities(parcel):
+            old = self._stand_ins.get(identity)
+            if old is None or old == barcode:
+                continue
+            value = self.contents_store.get(old)
+            if value is not None:
+                self.contents_store.async_set(barcode, value)
+                self.contents_store.async_set(old, None)
+                return value
+        return None
 
     @property
     def current_tier_minutes(self) -> int | None:
