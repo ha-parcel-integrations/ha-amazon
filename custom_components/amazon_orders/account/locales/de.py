@@ -12,6 +12,8 @@ LOCALE = Locale(
         "zustellung heute": ParcelStatus.OUT_FOR_DELIVERY,
         # "Erwartet 10. Dezember–11. Dezember" (#96), "Erwartet bis Mittwoch".
         "erwartet": ParcelStatus.IN_TRANSIT,
+        # A returned and refunded order (#99).
+        "erstattet": SKIP,
     },
     status_plausible={
         "geliefert": ParcelStatus.DELIVERED,
@@ -21,7 +23,6 @@ LOCALE = Locale(
         "wird heute zugestellt": ParcelStatus.OUT_FOR_DELIVERY,
         "storniert": SKIP,
         "zurückgesendet": SKIP,
-        "erstattet": SKIP,
     },
     months_confirmed={
         "januar": 1,

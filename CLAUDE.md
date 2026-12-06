@@ -200,7 +200,7 @@ the structured state a response carries over anything meant for display.
   confirmed table (English, plus the Dutch seen on amazon.com.be and amazon.nl, including the
   `retourzending gestart`/`voltooid` return lines, #94, the French
   seen on amazon.fr, the German delivered wording a reporter confirmed on
-  amazon.de, amazon.de's `erwartet` (#88, #96), and amazon.es's `llega`/`llegará`, which are `in_transit` like
+  amazon.de, amazon.de's `erwartet` (#88, #96) and `erstattet`, a refunded order (#99), and amazon.es's `llega`/`llegará`, which are `in_transit` like
   `arriving` because they show before the parcel leaves the depot, and
   `entregado`, #48; amazon.com's `now arriving`, a revised estimate that also
   reads `tomorrow`, `arriving now`, seen minutes before delivery and so
