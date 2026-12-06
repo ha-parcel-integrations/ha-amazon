@@ -116,7 +116,6 @@ class AmazonClient:
         self._refresh_token = refresh_token
         self._session = session
         self._api_host: str | None = None
-        self._landed_on = ""
         self._requests = 0
         # Shipments read in full once delivered are never fetched again, not
         # even after a restart: they are stored with the entry (#95).
@@ -182,6 +181,21 @@ class AmazonClient:
         headers: dict[str, str] | None = None,
     ) -> str:
         """Load one signed-in page (a POST with ``form``), mapping every failure."""
+        page, _ = await self._fetch_landing(path, form=form, headers=headers)
+        return page
+
+    async def _fetch_landing(
+        self,
+        path: str,
+        *,
+        form: dict[str, str] | None = None,
+        headers: dict[str, str] | None = None,
+    ) -> tuple[str, str]:
+        """Load one signed-in page; also return the path it landed on.
+
+        Returned rather than kept on the client: the live tracker loads pages
+        while a poll runs.
+        """
         if self._requests:
             await asyncio.sleep(REQUEST_PAUSE_SECONDS)
         self._requests += 1
@@ -208,11 +222,11 @@ class AmazonClient:
                 )
             if status != 200:
                 raise AmazonApiError(f"HTTP {status}", status_code=status)
-            landed_on = self._landed_on = response.url.path
+            landed_on = response.url.path
             page = await response.text()
         if "/ap/signin" in landed_on or looks_signed_out(page):
             raise AmazonAuthError("redirected to sign-in")
-        return page
+        return page, landed_on
 
     async def _fetch_tiles(self, today: date) -> list[OrderTile]:
         """Read the orders page, falling back to the legacy history path."""
@@ -220,7 +234,7 @@ class AmazonClient:
         returned: list[str] = []
         for path in ORDERS_PATHS:
             try:
-                page = await self._fetch_page(path)
+                page, landed_on = await self._fetch_landing(path)
             except AmazonAuthError:
                 raise
             except AmazonApiError as err:
@@ -231,14 +245,16 @@ class AmazonClient:
             if tiles := parse_order_tiles(page, today):
                 return await self._more_tiles(path, page, tiles, today, "")
             if is_csd_encrypted(page):
-                page = await self._fetch_page(f"{path}?{DISABLE_CSD_QUERY}")
+                page, landed_on = await self._fetch_landing(
+                    f"{path}?{DISABLE_CSD_QUERY}"
+                )
                 if tiles := parse_order_tiles(page, today):
                     return await self._more_tiles(
                         path, page, tiles, today, f"&{DISABLE_CSD_QUERY}"
                     )
             if parse_business_shell(page) is not None:
                 return await self._fetch_business_tiles(path, page, today)
-            returned.append(describe_page(self._landed_on, page))
+            returned.append(describe_page(landed_on, page))
         if failure is not None:
             raise failure
         # An account with no recent orders gets here legitimately; the same
@@ -530,18 +546,15 @@ class AmazonClient:
         """
         page: str | None = None
         if self._desktop_track is not True:
-            page = await self._fetch_page(path)
-            if (
-                self._desktop_track is False
-                or _ORDER_DETAILS_PATH not in self._landed_on
-            ):
+            page, landed_on = await self._fetch_landing(path)
+            if self._desktop_track is False or _ORDER_DETAILS_PATH not in landed_on:
                 return page
             self._desktop_track = True
         try:
-            desktop = await self._fetch_page(
+            desktop, landed_on = await self._fetch_landing(
                 path, headers={"User-Agent": DESKTOP_USER_AGENT}
             )
-            if _ORDER_DETAILS_PATH not in self._landed_on:
+            if _ORDER_DETAILS_PATH not in landed_on:
                 return desktop
         except AmazonAuthError:
             pass  # Only this retry was refused; the mobile page decides below.
