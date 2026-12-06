@@ -519,12 +519,10 @@ class AmazonClient:
             ):
                 continue
             key = (item[0], item[1], item[2])
-            # Read before its tracking link was recognised, or before the
-            # seller was read: read once more.
-            if "seller" not in item[3] or (
-                not item[3].get("track_path")
-                and item[3].get("barcode_source") != "tracking_id"
-            ):
+            # Read before the seller (and the progress-tracker link) was
+            # read: read once more. A parcel without a tracking link at all
+            # stays, or it would be read again on every start.
+            if "seller" not in item[3]:
                 continue
             final[key] = item[3]
             if item[4] is True:
