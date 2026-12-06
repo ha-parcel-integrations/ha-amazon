@@ -5,6 +5,7 @@ from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import pytest
+from homeassistant.util import dt as dt_util
 
 from custom_components.amazon_orders.account import client as client_module
 from custom_components.amazon_orders.account.client import AmazonClient
@@ -346,15 +347,18 @@ async def test_fetching_a_dead_photo_link_raises():
         await _client(session).async_fetch_photo(FAKE_PHOTO_URL)
 
 
-@pytest.mark.parametrize("zone", ["Nowhere/Land", "../etc/passwd", "x" * 5000])
-async def test_an_unusable_page_zone_leaves_timestamps_naive(zone):
+@pytest.mark.parametrize("zone", [None, "Nowhere/Land", "../etc/passwd", "x" * 5000])
+async def test_an_unusable_page_zone_dates_the_timeline_in_ha_zone(zone):
     session = _session(_delivered_tile("D1"))
     _shipment(session, "D1", events=DELIVERED_EVENTS[:1], timezone=zone)
+    original = dt_util.get_default_time_zone()
+    dt_util.set_default_time_zone(ZoneInfo("America/New_York"))
+    try:
+        [record] = await _client(session).async_get_parcels()
+    finally:
+        dt_util.set_default_time_zone(original)
 
-    [record] = await _client(session).async_get_parcels()
-
-    assert record["events"][0]["timestamp"].endswith(":00")
-    assert "+" not in record["events"][0]["timestamp"]
+    assert record["events"][0]["timestamp"].endswith("-04:00")
 
 
 async def test_a_page_zone_dates_the_timeline():

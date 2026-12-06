@@ -486,8 +486,11 @@ class AmazonClient:
             self._track_paths[tiles[0].key] = track_path
         track = None
         if track_page is not None:
+            # Without a usable zone of its own, the page's times are the
+            # user's: Home Assistant's zone, never naive.
+            zone = await _page_zone(page_timezone(track_page))
             track = parse_track_page(
-                track_page, today, await _page_zone(page_timezone(track_page))
+                track_page, today, zone or dt_util.get_default_time_zone()
             )
             # A line not yet dispatched has neither, legitimately.
             if (

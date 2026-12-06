@@ -362,6 +362,9 @@ the structured state a response carries over anything meant for display.
   appears only after the parcel went final is never seen, a restart included
   (only a shipment that already had one is read again): no capture has shown
   that lag, so a shipment isn't held back for it.
+- **A tracking page without a usable zone** (none, or a name that does not
+  resolve) dates its timeline and predicted window in Home Assistant's zone:
+  naive timestamps break the contract and were read as UTC.
 - **The timeline is in the account's language.** A locale's `events` holds only wording
   a real account has shown (English, plus Dutch, German and French from the
   Belgian, German and French storefronts) — unlike
