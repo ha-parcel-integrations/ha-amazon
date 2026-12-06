@@ -1268,6 +1268,7 @@ def build_record(
     track: TrackInfo | None,
     *,
     read_at: datetime | None = None,
+    ship_to: dict[str, str | None] | None = None,
 ) -> dict[str, Any]:
     """Assemble the raw shipment record the parcel mapping works on.
 
@@ -1276,7 +1277,11 @@ def build_record(
     """
     lead = tiles[0]
     tracking_id = track.tracking_id if track else None
-    ship_to = track.ship_to if track else {}
+    # The order line's page shows the address too, for a shipment whose
+    # tracking page is missing or shows none.
+    if track and track.ship_to.get("name"):
+        ship_to = track.ship_to
+    ship_to = ship_to or {}
     progress = (track.state.get("progressTracker") if track else None) or {}
     carrier_code = track.carrier_code if track else None
     guessed = None

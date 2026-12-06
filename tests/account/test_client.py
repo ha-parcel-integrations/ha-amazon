@@ -104,6 +104,15 @@ def _session(*tiles: str, orders_status: int = 200) -> FakeSession:
     return session
 
 
+MOBILE_SHIP_TO = (
+    '<div data-component="shippingAddressOUI">'
+    '<div data-oui-component="shippingAddress" data-oui-variant="DEFAULT">'
+    '<div class="a-section"><h4 class="a-size-medium">Ship to</h4>'
+    "<div>JANE DOE</div><div>1 TEST ST<br>TESTVILLE, TX 75001</div>"
+    "<div>United States</div></div></div></div>"
+)
+
+
 def _shipment(session: FakeSession, shipment: str, *, tracked: bool = True, **page):
     """Script the pop page (and track page) for one shipment."""
     path = track_path(shipment)
@@ -936,6 +945,20 @@ async def test_finished_shipments_survive_a_restart_without_a_reread():
 
     assert await after.async_get_parcels() == [first]
     assert not any("SHIPdone001" in url for _, url, _ in session.calls)
+
+
+async def test_the_order_page_names_the_receiver_without_a_tracking_page():
+    session = _session(_delivered_tile("SHIPdone001"))
+    session.add(
+        "GET",
+        "shipmentId=SHIPdone001",
+        FakeResponse(200, pop_page(None) + MOBILE_SHIP_TO),
+    )
+
+    [record] = await _client(session).async_get_parcels()
+
+    assert record["ship_to_name"] == "JANE DOE"
+    assert record["ship_to_line1"] == "1 TEST ST"
 
 
 async def test_a_restored_shipment_with_a_photo_is_read_once_more_for_a_fresh_link():

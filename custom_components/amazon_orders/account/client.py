@@ -60,6 +60,7 @@ from .pages import (
     parse_live_location,
     parse_live_token,
     parse_order_tiles,
+    parse_ship_to,
     parse_track_link,
     parse_track_page,
     read_page_state,
@@ -546,6 +547,7 @@ class AmazonClient:
     ) -> dict[str, Any]:
         """Follow the order line to its tracking page and build the record."""
         lead_path = tiles[0].pop_path
+        lead_page: str | None = None
         track_path: str | None = None
         track_page: str | None = None
         # A Business order page is never followed: it has no tracking on it.
@@ -566,10 +568,9 @@ class AmazonClient:
                 # would link again; loading that page only costs a request.
                 track_path = remembered
             else:
+                lead_page = await self._fetch_page(lead_path)
                 track_path = (
-                    parse_track_link(
-                        await self._fetch_page(lead_path), shipment_id, order_shipped
-                    )
+                    parse_track_link(lead_page, shipment_id, order_shipped)
                     or remembered
                 )
             if track_path:
@@ -607,7 +608,12 @@ class AmazonClient:
                 " Amazon may use a different tracking page on this storefront.",
             )
         record = build_record(
-            self._domain, tiles, track_path, track, read_at=dt_util.now()
+            self._domain,
+            tiles,
+            track_path,
+            track,
+            read_at=dt_util.now(),
+            ship_to=parse_ship_to(lead_page) if lead_page else None,
         )
         if track is not None and track.delivery_photo_url:
             self._photo_urls[record_shipment(record)] = track.delivery_photo_url
