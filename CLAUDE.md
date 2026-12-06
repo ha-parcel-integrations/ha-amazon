@@ -51,6 +51,17 @@ what was tried and failed) live in the private
 `carrier-research/amazon-logistics/api/` and are never copied here. This
 section keeps decisions only.
 
+**Variants are layouts, not countries.** Every page shape is tried on every
+storefront; the storefront named next to a shape below is where it was first
+seen, not where it lives. A probe of amazon.nl (2026-12-06) found shapes first
+reported elsewhere: the orders list's chunk paging (amazon.de), the mobile
+order details with the "Ship to" section (amazon.com) and the
+`progress-tracker/package` tracking link (amazon.fr). Amazon rolls a new
+layout out next to the old one, and the user agent (mobile or desktop) picks
+between them, so a fix for one storefront's "new" page usually applies to all.
+Never branch on the storefront for page structure; only wording (`locales/`),
+date order and courier guesses (`_LA_POSTE_STOREFRONTS`) differ per country.
+
 **Sign-in durability, partly open.** The maintainer built and shipped ahead of
 the research gate. Continuously polling installs hold one sign-in across
 restarts without a reauth. Still unanswered: whether a sign-in survives days
@@ -89,9 +100,10 @@ the structured state a response carries over anything meant for display.
   nothing in the delivered reach (below) that is not cached yet, at
   a page adding no new order, and at `MAX_ORDER_PAGES` (one-shot warning only
   when a further page exists); a failed later page keeps what was read, a
-  429/503 or a refused session fails the poll. amazon.nl has the bar.
-  amazon.de has none (reporter, 2026-12-01): its page names the next chunk
-  of orders itself (`orders_chunk_link`); the last chunk names none. A
+  429/503 or a refused session fails the poll. The newer layout has no bar
+  (amazon.de, reporter, 2026-12-01; amazon.nl too by 2026-12-06): its page
+  names the next chunk of orders itself (`orders_chunk_link`); the last chunk
+  names none. A
   storefront paginating another way is read as one page. An old line
   whose wording or date can't be read keeps the walk going to the cap.
 - **`raw.stops_away` comes from the live map's callout** (confirmed on amazon.de by #24's reporter, 2026-11-09): text only, so it is
