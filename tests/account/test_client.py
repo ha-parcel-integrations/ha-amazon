@@ -804,10 +804,11 @@ async def test_pause_between_page_loads(monkeypatch):
     await client.async_get_parcels()
     assert sleeps == [1.5, 1.5]  # before pop and before track, not before orders
 
-    # The next poll starts without a pause again.
+    # The next poll starts without a pause again, and goes straight to the
+    # remembered tracking page.
     sleeps.clear()
     await client.async_get_parcels()
-    assert sleeps == [1.5, 1.5]
+    assert sleeps == [1.5]
 
 
 # ---------------------------------------------------------------------------
@@ -1184,6 +1185,20 @@ async def test_a_failing_pop_page_keeps_the_poll():
     assert client.listing_complete is True
 
 
+async def test_a_remembered_tracking_page_of_this_shipment_skips_the_order_line():
+    session = _session(_active_tile("SHIPactive1"))
+    _shipment(session, "SHIPactive1", milestone="IN_PROGRESS")
+    client = _client(session)
+    await client.async_get_parcels()
+    session.calls.clear()
+
+    await client.async_get_parcels()
+
+    gets = _gets(session)
+    assert not any("your-orders/pop" in url for url in gets)
+    assert any("ship-track" in url for url in gets)
+
+
 async def test_a_page_amazon_no_longer_serves_never_fails_the_poll():
     """An archived order answering 404 must not stop every later poll."""
     session = _session(
@@ -1231,7 +1246,7 @@ async def test_one_refused_shipment_page_keeps_the_rest_of_the_poll(caplog):
     # The refused shipment keeps its last record; the other one is read again.
     assert [r["tracking_id"] for r in second] == ["TBA1", "TBA2"]
     assert client.listing_complete is True
-    assert "HTTP 503 for /-/en/your-orders/pop" in caplog.text
+    assert "HTTP 503 for /-/en/gp/your-account/ship-track" in caplog.text
     assert "shipmentId" not in caplog.text
 
 

@@ -383,6 +383,9 @@ the structured state a response carries over anything meant for display.
   instead of two. Only the tracking page's own path counts, never a sub-path
   under it: a delivered line's page links a delivery-feedback survey there
   ahead of the real tracking link, so the tracking-link pattern stays narrow.
+  A remembered tracking page whose link names the line's own shipment id is
+  loaded straight away, without the order line's page: that page would link
+  the same one. A remembered link naming no shipment still goes through it.
 - **amazon.com sends the iPhone user agent from the tracking page to the
   order details** (#63, confirmed by the reporter's page source, 2026-11-29):
   that page has no page state and no timeline we read, which is what #32

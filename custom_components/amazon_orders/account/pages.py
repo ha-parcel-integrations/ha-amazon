@@ -662,7 +662,7 @@ def parse_track_link(
     """
     paths = [html.unescape(m.group(1)) for m in _TRACK_LINK_RE.finditer(page)]
     return next(
-        (p for p in paths if shipment_id and _link_shipment(p) == shipment_id),
+        (p for p in paths if shipment_id and link_shipment(p) == shipment_id),
         None,
     ) or next(
         (p for p in paths if belongs_to_shipment(p, shipment_id, order_shipped)),
@@ -670,7 +670,8 @@ def parse_track_link(
     )
 
 
-def _link_shipment(path: str) -> str:
+def link_shipment(path: str) -> str:
+    """Return the shipment id a tracking link names, or an empty string."""
     query = {k.lower(): v for k, v in parse_qs(urlparse(path).query).items()}
     return (query.get("shipmentid") or [""])[0]
 
@@ -685,7 +686,7 @@ def belongs_to_shipment(
     once another line of its order has shipped, so is a link naming only the
     item: Amazon's page for it shows that shipment's package (#65).
     """
-    linked = _link_shipment(path)
+    linked = link_shipment(path)
     if not shipment_id:
         return not linked and not order_shipped
     return not linked or linked == shipment_id

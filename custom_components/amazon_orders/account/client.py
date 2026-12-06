@@ -50,6 +50,7 @@ from .pages import (
     describe_page,
     is_csd_encrypted,
     is_track_page_path,
+    link_shipment,
     live_token_rejected,
     looks_signed_out,
     orders_chunk_link,
@@ -482,12 +483,17 @@ class AmazonClient:
                 remembered, shipment_id, order_shipped
             ):
                 remembered = None
-            track_path = (
-                parse_track_link(
-                    await self._fetch_page(lead_path), shipment_id, order_shipped
+            if remembered and shipment_id and link_shipment(remembered) == shipment_id:
+                # Naming this very shipment, it is what the order line's page
+                # would link again; loading that page only costs a request.
+                track_path = remembered
+            else:
+                track_path = (
+                    parse_track_link(
+                        await self._fetch_page(lead_path), shipment_id, order_shipped
+                    )
+                    or remembered
                 )
-                or remembered
-            )
             if track_path:
                 track_page = await self._fetch_track_page(track_path)
         if track_path:
