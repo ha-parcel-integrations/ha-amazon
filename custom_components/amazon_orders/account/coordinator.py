@@ -254,6 +254,7 @@ class AmazonCoordinator(DataUpdateCoordinator[list[dict]]):
         self._business_saved: list[list[str]] | None = None
         self._track_paths_saved: list[list[str]] = []
         self._final_saved: list[list[Any]] = []
+        self._moving_saved: list[list[Any]] = []
         # Every parcel of the last poll, handed-off ones included, so the
         # hand-off can run again once Home Assistant has started.
         self._all_parcels: list[dict] = []
@@ -467,11 +468,12 @@ class AmazonCoordinator(DataUpdateCoordinator[list[dict]]):
             self._final_saved = list(stored.get("final", []))
             self._client.restore_final_shipments(self._final_saved)
             self._client.limit_photo_rereads(self._shown_shipments(self._final_saved))
+            self._moving_saved = list(stored.get("moving", []))
+            self._client.restore_moving_shipments(self._moving_saved)
         try:
-            # The first refresh holds up setup, so it reads no older deliveries.
-            raws = await self._client.async_get_parcels(
-                backfill=self._known is not None
-            )
+            # The first refresh holds up setup: it reads the order list and
+            # leaves what was read before the restart for the catch-up.
+            raws = await self._client.async_get_parcels(starting=self._known is None)
         except AmazonAuthError as err:
             raise ConfigEntryAuthFailed("Amazon session expired") from err
         except AmazonApiError as err:
@@ -488,17 +490,25 @@ class AmazonCoordinator(DataUpdateCoordinator[list[dict]]):
         lines = self._client.business_lines
         paths = self._client.track_paths
         final = self._client.final_shipments
+        moving = self._client.moving_shipments
         if (
             lines != self._business_saved
             or paths != self._track_paths_saved
             or final != self._final_saved
+            or moving != self._moving_saved
         ):
             await self._business_store.async_save(
-                {"lines": lines, "track_paths": paths, "final": final}
+                {
+                    "lines": lines,
+                    "track_paths": paths,
+                    "final": final,
+                    "moving": moving,
+                }
             )
             self._business_saved = lines
             self._track_paths_saved = paths
             self._final_saved = final
+            self._moving_saved = moving
 
         include_history = self._include_history
         self._all_parcels = [
@@ -534,8 +544,8 @@ class AmazonCoordinator(DataUpdateCoordinator[list[dict]]):
 
     @callback
     def async_catch_up(self) -> None:
-        """Read the older deliveries the first refresh left out, in the background."""
-        if self._client.backfill_pending:
+        """Read what the first refresh left out, in the background."""
+        if self._client.catch_up_pending:
             self.config_entry.async_create_background_task(
                 self.hass, self.async_request_refresh(), "amazon delivered catch-up"
             )

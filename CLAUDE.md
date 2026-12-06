@@ -170,7 +170,16 @@ the structured state a response carries over anything meant for display.
   Assistant's start for ~37 s on a busy account. It keeps listed shipments,
   and unlisted ones still within the reach (the walk stops once a page needs
   no reading, so an older delivery's page is not loaded any more); it is never
-  pruned by an empty list. The **idle tier**
+  pruned by an empty list. The last read of every shipment still on its way
+  is persisted too (key `moving`, with its read time, #95): the first refresh
+  shows those restored records and leaves their pages, and the photo
+  re-reads, to `async_catch_up` (`starting=True`, `catch_up_pending`). Only the
+  sign-in, the orders list and shipments new since the last run hold up the
+  start; a new one is read at once, since a stand-in barcode would become a
+  tracking id a minute later and replace its entity. Events stay safe: the
+  first refresh fires none, and the catch-up compares against the restored
+  state, so a parcel delivered while Home Assistant was off fires
+  `delivered` once it has started. The **idle tier**
   (`IDLE_INTERVAL_MINUTES`) is a local divergence from the suite's tiers
   because every poll costs several requests. So is the **due-today hot
   tier** (#90): an `in_transit` or `out_for_delivery` parcel whose window lies
@@ -260,8 +269,8 @@ the structured state a response carries over anything meant for display.
   `raw["seller"]`, maintainer decision). An order shipped in parts picks the
   items whose grouping id encodes this shipment; without one, the page's only
   seller, never a guess among several. A tracking page has no seller, so a
-  read that skips the order page keeps the last seller; the order page is
-  always loaded on a shipment's first read after a restart. A cached delivered
+  read that skips the order page keeps the last seller, a restored one
+  included. A cached delivered
   shipment stored without the `seller` key predates this and is read once more. Redacted in
   diagnostics: a marketplace seller can be a private person.
 - **`None` on purpose:** `weight`, `dimensions` (`pickup_point` too,

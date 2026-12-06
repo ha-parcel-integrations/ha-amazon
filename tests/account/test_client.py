@@ -947,6 +947,42 @@ async def test_finished_shipments_survive_a_restart_without_a_reread():
     assert not any("SHIPdone001" in url for _, url, _ in session.calls)
 
 
+async def test_shipments_on_their_way_wait_for_the_catch_up_after_a_restart():
+    session = _session(_active_tile("SHIPactive1"), _active_tile("SHIPnew0001"))
+    _shipment(session, "SHIPactive1", milestone="IN_PROGRESS", tracking_id="TBA1")
+    _shipment(session, "SHIPnew0001", milestone="IN_PROGRESS", tracking_id="TBA2")
+    before = _client(session)
+    await before.async_get_parcels()
+    stored = [item for item in before.moving_shipments if item[1] == "SHIPactive1"]
+    assert [item[:3] for item in stored] == [[ORDER_ID, "SHIPactive1", "1"]]
+
+    after = _client(session)
+    after.restore_moving_shipments(
+        [*stored, ["junk"], [1, 2, 3, {}, "x"], [*stored[0][:4], "not a time"], "x"]
+    )
+    session.calls.clear()
+    first = await after.async_get_parcels(starting=True)
+
+    # Restored: shown as read before; new: read now, so its barcode holds.
+    assert sorted(r["tracking_id"] for r in first) == ["TBA1", "TBA2"]
+    assert not any("SHIPactive1" in url for _, url, _ in session.calls)
+    assert after.catch_up_pending is True
+
+    session.calls.clear()
+    await after.async_get_parcels()
+    assert any("SHIPactive1" in url for _, url, _ in session.calls)
+    assert after.catch_up_pending is False
+
+
+async def test_a_delivered_shipment_is_not_stored_as_on_its_way():
+    session = _session(_delivered_tile("SHIPdone001"))
+    _shipment(session, "SHIPdone001", events=DELIVERED_EVENTS)
+    client = _client(session)
+    await client.async_get_parcels()
+
+    assert client.moving_shipments == []
+
+
 async def test_a_restored_shipment_without_a_tracking_page_is_not_read_again():
     session = _session(_delivered_tile("SHIPdone001"))
     _shipment(session, "SHIPdone001", tracked=False)
@@ -1005,6 +1041,11 @@ async def test_a_restored_shipment_with_a_photo_is_read_once_more_for_a_fresh_li
 
     after = _client(session)
     after.restore_final_shipments(stored)
+    session.calls.clear()
+    await after.async_get_parcels(starting=True)
+    assert not any("SHIPdone001" in url for _, url, _ in session.calls)
+    assert after.catch_up_pending is True
+
     [record] = await after.async_get_parcels()
     assert after.delivery_photo_url(_shipment_of(record)) == FAKE_PHOTO_URL
 
@@ -1193,13 +1234,13 @@ async def test_a_poll_without_backfill_leaves_old_deliveries_for_later():
     client = _client(session)
     client.set_delivered_reach("parcels", 5)
 
-    first = await client.async_get_parcels(backfill=False)
+    first = await client.async_get_parcels(starting=True)
     assert [r["tracking_id"] for r in first] == ["TBA9"]
-    assert client.backfill_pending is True
+    assert client.catch_up_pending is True
 
     second = await client.async_get_parcels()
     assert sorted(r["tracking_id"] for r in second) == ["TBA0", "TBA9"]
-    assert client.backfill_pending is False
+    assert client.catch_up_pending is False
 
 
 async def test_a_page_without_a_pagination_bar_is_the_only_page():

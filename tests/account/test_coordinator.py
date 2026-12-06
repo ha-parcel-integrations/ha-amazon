@@ -543,8 +543,32 @@ async def test_tracking_pages_are_stored_and_restored(hass, hass_storage):
         "lines": [],
         "track_paths": client.track_paths,
         "final": [],
+        "moving": [],
     }
     client.restore_track_paths.assert_called_once()
+
+
+async def test_shipments_on_their_way_are_stored_and_restored(hass, hass_storage):
+    entry = _entry()
+    entry.add_to_hass(hass)
+    key = f"{DOMAIN}.business_lines.{entry.entry_id}"
+    old = [
+        [ORDER_ID, "SHIP1", "1", {"shipment_id": "SHIP1"}, "2026-12-06T08:00:00+00:00"]
+    ]
+    hass_storage[key] = {"version": 1, "key": key, "data": {"moving": old}}
+    client = fake_client()
+    client.async_get_parcels.return_value = []
+    client.moving_shipments = old
+    coordinator = AmazonCoordinator(hass, client, entry)
+
+    await coordinator._async_update_data()
+    client.restore_moving_shipments.assert_called_once_with(old)
+
+    client.moving_shipments = []
+    await coordinator._async_update_data()
+    await hass.async_block_till_done()
+    assert hass_storage[key]["data"]["moving"] == []
+    client.restore_moving_shipments.assert_called_once()
 
 
 async def test_finished_shipments_are_stored_and_restored(hass, hass_storage):
@@ -685,13 +709,13 @@ async def test_the_first_refresh_reads_no_older_deliveries_then_catches_up(hass)
     entry.add_to_hass(hass)
     client = fake_client()
     client.async_get_parcels.return_value = []
-    client.backfill_pending = True
+    client.catch_up_pending = True
     coordinator = AmazonCoordinator(hass, client, entry)
 
     await coordinator._async_update_data()
-    assert client.async_get_parcels.await_args.kwargs == {"backfill": False}
+    assert client.async_get_parcels.await_args.kwargs == {"starting": True}
 
     coordinator.async_catch_up()
     await hass.async_block_till_done()
-    assert client.async_get_parcels.await_args.kwargs == {"backfill": True}
+    assert client.async_get_parcels.await_args.kwargs == {"starting": False}
     await coordinator.async_shutdown()

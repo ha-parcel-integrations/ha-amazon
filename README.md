@@ -179,10 +179,13 @@ what your tracked parcels are actually doing:
 - A small, fixed per-hub offset is added on top, so not every Amazon
   hub out there polls at exactly the same second.
 
-A parcel that is delivered and fully read is remembered across restarts, so
-starting Home Assistant only reads the parcels still on their way. The one
-exception is a delivered parcel with a photo in the delivered list: its page is
-read once more for the photo, because Amazon's link to it expires.
+Every parcel is remembered across restarts with what was last read about it,
+so starting Home Assistant only signs in and reads your orders list. Right
+after the start, parcels on their way show what was read before the restart.
+Their tracking pages are read again once Home Assistant has started, and so is
+the page of a delivered parcel with a photo in the delivered list, because
+Amazon's link to the photo expires. A parcel that is new since the last run is
+read straight away.
 
 When the tracking page predicts a delivery window (amazon.fr shows one for a
 parcel out for delivery, for example "14:00 - 16:30"; amazon.de writes

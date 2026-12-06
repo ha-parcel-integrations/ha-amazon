@@ -166,8 +166,9 @@ class AmazonClient:
         # retention: never less than the lookback, so events keep working.
         self._reach_days = DELIVERED_LOOKBACK_DAYS
         self._reach_count = 0
-        # Older deliveries the last poll left for a later one.
-        self.backfill_pending = False
+        # Shipments the last poll left for a later one: older deliveries, and
+        # on start the restored ones still on their way.
+        self.catch_up_pending = False
 
     def set_delivered_reach(self, filter_type: str, amount: int) -> None:
         """Read as far back as the delivered list shows: N days or N parcels."""
@@ -531,6 +532,32 @@ class AmazonClient:
         self._photo_finals = photos
         self._photo_rereads = set(photos)
 
+    @property
+    def moving_shipments(self) -> list[list[Any]]:
+        """The last read of every shipment still on its way, in a shape that can be stored."""
+        return [
+            [*key, read.record, read.at.isoformat()]
+            for key, read in self._last.items()
+            if key not in self._final
+        ]
+
+    def restore_moving_shipments(self, shipments: list[list[Any]]) -> None:
+        """Take back the last read of the shipments on their way before a restart."""
+        for item in shipments:
+            if not (
+                isinstance(item, list)
+                and len(item) == 5
+                and all(isinstance(part, str) for part in item[:3])
+                and isinstance(item[3], dict)
+                and isinstance(item[4], str)
+            ):
+                continue
+            at = parse_iso(item[4])
+            if at is None:
+                continue
+            key = (item[0], item[1], item[2])
+            self._last.setdefault(key, _Read(item[3], at, resolve_status(item[3])))
+
     def limit_photo_rereads(self, shipments: set[tuple[Any, Any, Any]]) -> None:
         """Read again only the restored shipments whose photo will be shown."""
         self._photo_rereads &= shipments
@@ -799,11 +826,14 @@ class AmazonClient:
         """
         return self._listing_complete
 
-    async def async_get_parcels(self, *, backfill: bool = True) -> list[dict[str, Any]]:
+    async def async_get_parcels(
+        self, *, starting: bool = False
+    ) -> list[dict[str, Any]]:
         """Return one raw record per shipment worth showing.
 
-        Without ``backfill``, deliveries older than the lookback are left for a
-        later poll: reading them holds up Home Assistant's start.
+        While ``starting``, deliveries older than the lookback and shipments
+        restored from before the restart are left for a later poll: reading
+        them holds up Home Assistant's start.
         """
 
         # The pause is between the loads of one poll, not before its first.
@@ -851,9 +881,15 @@ class AmazonClient:
                     continue
                 backfill_keys.add(key)
             work.append(key)
-        if not backfill:
-            work = [key for key in work if key not in backfill_keys]
-        self.backfill_pending = bool(backfill_keys) and not backfill
+        if starting:
+            # A restored delivery is only here for a fresh photo link.
+            later = backfill_keys | {
+                key for key in work if key in self._last or key in self._final
+            }
+            self.catch_up_pending = any(key in later for key in work)
+            work = [key for key in work if key not in later]
+        else:
+            self.catch_up_pending = False
 
         never = datetime.min.replace(tzinfo=timezone.utc)
         # Parcels still moving come first; the delivered list can wait a poll.
