@@ -85,6 +85,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: AmazonConfigEntry) -> bo
             await coordinator.async_hand_off_after_start()
 
         entry.async_on_unload(async_at_started(hass, _hand_off))
+    else:
+        coordinator.async_catch_up()
 
     # No entry.add_update_listener: the options flow is an
     # OptionsFlowWithReload, which may not be combined with one.

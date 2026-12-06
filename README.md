@@ -96,7 +96,7 @@ Add the integration again to follow another country or another Amazon account. E
 
 Each sign-in, whether for a second country or a fresh one after reauth, adds another (numbered) "Home Assistant Parcels" device to the device list in your Amazon account; the old ones can be removed there.
 
-Only shipments of recent orders are followed: those still on their way, and those delivered in the last week. To keep the load on Amazon low, at most ten shipments are read per update, so a very large number of open orders catches up over several updates.
+Only shipments of recent orders are followed: those still on their way, those delivered in the last week, and older deliveries as far back as the delivered parcels option shows (read once, then remembered). Older deliveries are read after Home Assistant has started, so they never slow down the start. To keep the load on Amazon low, at most ten shipments are read per update, so a very large number of open orders catches up over several updates.
 
 ## Options
 
@@ -104,7 +104,7 @@ Open **Configure** on the integration entry:
 
 | Section | Option | Default | Description |
 |---|---|---|---|
-| Delivered parcels | Filter by / amount | last 7 days | How long delivered parcels stay visible on the delivered sensor. Shipments delivered more than a week ago are not read from Amazon. |
+| Delivered parcels | Filter by / amount | last 7 days | How long delivered parcels stay visible on the delivered sensor. Amazon is read as far back as this asks for, within the orders the first five pages of Amazon's order list show. |
 | Parcel history | Include status history | off | Adds a `history` attribute per parcel with each status update. |
 | Carrier integrations | Hand off parcels to carrier integrations | on | Passes parcels to the carrier's own integration. See below. |
 | Live driver tracking | Follow the Amazon driver on the map | off | Adds a driver tracker per parcel, updated every minute while Amazon's own fleet delivers it. See [Live driver tracking](#live-driver-tracking). |

@@ -24,8 +24,12 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from ..const import (
+    CONF_DELIVERED_FILTER_AMOUNT,
+    CONF_DELIVERED_FILTER_TYPE,
     CONF_INCLUDE_HISTORY,
     CONF_LIVE_TRACKING,
+    DEFAULT_DELIVERED_FILTER_AMOUNT,
+    DEFAULT_DELIVERED_FILTER_TYPE,
     DEFAULT_INCLUDE_HISTORY,
     DEFAULT_LIVE_TRACKING,
     DOMAIN,
@@ -231,6 +235,16 @@ class AmazonCoordinator(DataUpdateCoordinator[list[dict]]):
             update_interval=timedelta(minutes=HOT_INTERVAL_MINUTES),
         )
         self._client = client
+        client.set_delivered_reach(
+            entry.options.get(
+                CONF_DELIVERED_FILTER_TYPE, DEFAULT_DELIVERED_FILTER_TYPE
+            ),
+            int(
+                entry.options.get(
+                    CONF_DELIVERED_FILTER_AMOUNT, DEFAULT_DELIVERED_FILTER_AMOUNT
+                )
+            ),
+        )
         self.handoff = HandOff(hass, entry.entry_id, entry.options)
         self.contents_store = ContentsStore(hass, entry.entry_id)
         # A delivered Business card names no shipment, and a delivered line may
@@ -454,7 +468,10 @@ class AmazonCoordinator(DataUpdateCoordinator[list[dict]]):
             self._client.restore_final_shipments(self._final_saved)
             self._client.limit_photo_rereads(self._shown_shipments(self._final_saved))
         try:
-            raws = await self._client.async_get_parcels()
+            # The first refresh holds up setup, so it reads no older deliveries.
+            raws = await self._client.async_get_parcels(
+                backfill=self._known is not None
+            )
         except AmazonAuthError as err:
             raise ConfigEntryAuthFailed("Amazon session expired") from err
         except AmazonApiError as err:
@@ -513,6 +530,15 @@ class AmazonCoordinator(DataUpdateCoordinator[list[dict]]):
     async def async_hand_off_after_start(self) -> None:
         """Run the hand-off on the last poll once Home Assistant has started."""
         self.async_set_updated_data(await self._async_publish())
+        self.async_catch_up()
+
+    @callback
+    def async_catch_up(self) -> None:
+        """Read the older deliveries the first refresh left out, in the background."""
+        if self._client.backfill_pending:
+            self.config_entry.async_create_background_task(
+                self.hass, self.async_request_refresh(), "amazon delivered catch-up"
+            )
 
     async def _async_publish(self) -> list[dict]:
         """Split the last poll into the lists the entities show."""

@@ -4,7 +4,7 @@ The parcel mapping itself is covered by ``test_parcels.py``.
 """
 
 import asyncio
-from unittest.mock import AsyncMock, patch
+from unittest.mock import patch
 
 import pytest
 from homeassistant.exceptions import ConfigEntryAuthFailed
@@ -426,7 +426,7 @@ async def test_losing_the_eta_is_silent(hass, monkeypatch):
 async def test_skipped_from_fetch_counts_the_final_shipments(hass):
     entry = _entry()
     entry.add_to_hass(hass)
-    client = AsyncMock()
+    client = fake_client()
     client.final_count = 3
     coordinator = AmazonCoordinator(hass, client, entry)
     assert coordinator.skipped_from_fetch == 3
@@ -440,7 +440,7 @@ async def test_device_id_is_resolved_once(hass):
     device = dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id, identifiers={(DOMAIN, entry.entry_id)}
     )
-    coordinator = AmazonCoordinator(hass, AsyncMock(), entry)
+    coordinator = AmazonCoordinator(hass, fake_client(), entry)
 
     assert coordinator._device_id() == device.id
     dr.async_get(hass).async_remove_device(device.id)
@@ -678,3 +678,20 @@ async def test_a_parcel_without_a_barcode_gets_no_user_contents(hass):
     parcel["barcode"] = None
 
     assert coordinator._apply_contents(parcel)["contents"] == "Example Widget, Blue"
+
+
+async def test_the_first_refresh_reads_no_older_deliveries_then_catches_up(hass):
+    entry = _entry()
+    entry.add_to_hass(hass)
+    client = fake_client()
+    client.async_get_parcels.return_value = []
+    client.backfill_pending = True
+    coordinator = AmazonCoordinator(hass, client, entry)
+
+    await coordinator._async_update_data()
+    assert client.async_get_parcels.await_args.kwargs == {"backfill": False}
+
+    coordinator.async_catch_up()
+    await hass.async_block_till_done()
+    assert client.async_get_parcels.await_args.kwargs == {"backfill": True}
+    await coordinator.async_shutdown()

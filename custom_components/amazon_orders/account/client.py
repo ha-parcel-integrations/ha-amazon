@@ -65,7 +65,7 @@ from .pages import (
     read_page_state,
     state_timezone,
 )
-from .parcels import delivered_at, resolve_status, warn_once
+from .parcels import delivered_at, parse_iso, resolve_status, warn_once
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -160,6 +160,67 @@ class AmazonClient:
         # Whether tracking pages are asked for as a desktop browser: unknown
         # until one lands on order details, False once that is refused.
         self._desktop_track: bool | None = None
+        # How far back delivered shipments are read, from the delivered list's
+        # retention: never less than the lookback, so events keep working.
+        self._reach_days = DELIVERED_LOOKBACK_DAYS
+        self._reach_count = 0
+        # Older deliveries the last poll left for a later one.
+        self.backfill_pending = False
+
+    def set_delivered_reach(self, filter_type: str, amount: int) -> None:
+        """Read as far back as the delivered list shows: N days or N parcels."""
+        if filter_type == "parcels":
+            self._reach_days, self._reach_count = DELIVERED_LOOKBACK_DAYS, amount
+        else:
+            self._reach_days = max(amount, DELIVERED_LOOKBACK_DAYS)
+            self._reach_count = 0
+
+    def _reach(self, tiles: list[OrderTile], today: date) -> set[_ShipmentKey]:
+        """Return the listed delivered shipments the delivered list can show.
+
+        Orders come newest first, so the first N delivered shipments listed
+        are the N most recent ones.
+        """
+        cutoff = today - timedelta(days=self._reach_days)
+        reach: set[_ShipmentKey] = set()
+        seen: set[_ShipmentKey] = set()
+        for tile in tiles:
+            if not tile.delivered or tile.key in seen:
+                continue
+            seen.add(tile.key)
+            if (
+                not tile.delivered_on
+                or tile.delivered_on >= cutoff
+                or len(seen) <= self._reach_count
+            ):
+                reach.add(tile.key)
+        return reach
+
+    def _unlisted_finals(
+        self, groups: dict[_ShipmentKey, list[OrderTile]], today: date
+    ) -> dict[_ShipmentKey, dict[str, Any]]:
+        """Delivered shipments read before but not listed now, still in reach.
+
+        The walk stops once nothing on a page needs reading, so a parcel
+        delivered weeks ago may sit on a page it no longer loads.
+        """
+        never = datetime.min.replace(tzinfo=timezone.utc)
+        unlisted = sorted(
+            ((key, record) for key, record in self._final.items() if key not in groups),
+            key=lambda item: parse_iso(delivered_at(item[1])) or never,
+            reverse=True,
+        )
+        listed = sum(1 for group in groups.values() if group[0].delivered)
+        room = max(self._reach_count - listed, 0)
+        cutoff = today - timedelta(days=self._reach_days)
+        kept: dict[_ShipmentKey, dict[str, Any]] = {}
+        for key, record in unlisted:
+            moment = parse_iso(delivered_at(record))
+            if (moment and dt_util.as_local(moment).date() >= cutoff) or len(
+                kept
+            ) < room:
+                kept[key] = record
+        return kept
 
     async def _authenticate(self) -> None:
         """Mint fresh website cookies from the refresh token."""
@@ -276,7 +337,8 @@ class AmazonClient:
         """Follow the orders page to its next pages while they can still matter.
 
         Orders come newest first, so the walk ends at the first page holding
-        nothing open and nothing delivered within the lookback window.
+        nothing open, nothing delivered within the lookback window, and nothing
+        the delivered list shows that has not been read yet.
         """
         if path != ORDERS_PATHS[0]:
             return tiles
@@ -285,10 +347,12 @@ class AmazonClient:
         page_tiles = tiles
         for page_number in range(1, MAX_ORDER_PAGES + 1):
             link = orders_page_link(page, page_number) or orders_chunk_link(page)
+            reach = self._reach(tiles, today)
             if link is None or not any(
                 not tile.delivered
                 or not tile.delivered_on
                 or tile.delivered_on >= cutoff
+                or (tile.key in reach and tile.key not in self._final)
                 for tile in page_tiles
             ):
                 return tiles
@@ -710,8 +774,13 @@ class AmazonClient:
         """
         return self._listing_complete
 
-    async def async_get_parcels(self) -> list[dict[str, Any]]:
-        """Return one raw record per shipment worth showing."""
+    async def async_get_parcels(self, *, backfill: bool = True) -> list[dict[str, Any]]:
+        """Return one raw record per shipment worth showing.
+
+        Without ``backfill``, deliveries older than the lookback are left for a
+        later poll: reading them holds up Home Assistant's start.
+        """
+
         # The pause is between the loads of one poll, not before its first.
         self._requests = 0
         await self._authenticate()
@@ -725,9 +794,13 @@ class AmazonClient:
         self._last = {k: v for k, v in self._last.items() if k in groups}
         self._undated = {k: v for k, v in self._undated.items() if k in groups}
         self._deferred = {k: v for k, v in self._deferred.items() if k in groups}
+        unlisted: dict[_ShipmentKey, dict[str, Any]] = {}
         if groups:  # An empty list may be a bad page, not an empty account.
-            self._final = {k: v for k, v in self._final.items() if k in groups}
-            self._photo_finals &= set(groups)
+            unlisted = self._unlisted_finals(groups, today)
+            self._final = {
+                k: v for k, v in self._final.items() if k in groups or k in unlisted
+            }
+            self._photo_finals &= set(self._final)
             self._photo_rereads &= set(groups)
             self._track_paths = {
                 k: v for k, v in self._track_paths.items() if k in groups
@@ -735,7 +808,10 @@ class AmazonClient:
 
         shipped_orders = {tile.order_id for tile in tiles if tile.shipment_id}
         cutoff = today - timedelta(days=DELIVERED_LOOKBACK_DAYS)
+        reach = self._reach(tiles, today)
         work: list[_ShipmentKey] = []
+        # Delivered before the lookback, read only for the delivered list.
+        backfill_keys: set[_ShipmentKey] = set()
         for key, group in groups.items():
             lead = group[0]
             if key in self._final and key not in self._photo_rereads:
@@ -746,11 +822,19 @@ class AmazonClient:
                 and lead.delivered_on < cutoff
                 and not self._waiting_at_pickup_point(key)
             ):
-                continue
+                if key not in reach:
+                    continue
+                backfill_keys.add(key)
             work.append(key)
+        if not backfill:
+            work = [key for key in work if key not in backfill_keys]
+        self.backfill_pending = bool(backfill_keys) and not backfill
 
         never = datetime.min.replace(tzinfo=timezone.utc)
-        work.sort(key=lambda key: self._last_tried(key) or never)
+        # Parcels still moving come first; the delivered list can wait a poll.
+        work.sort(
+            key=lambda key: (key in backfill_keys, self._last_tried(key) or never)
+        )
         # Only a shipment that loads a page counts against the cap; a
         # delivered Business card is read off the list and costs nothing.
         loads = 0
@@ -808,6 +892,7 @@ class AmazonClient:
                 records.append(self._final[key])
             elif key in self._last:
                 records.append(self._last[key].record)
+        records.extend(unlisted.values())
         records = self._merge_shared_tracking(records)
         listed = {record_shipment(record) for record in records}
         self._photo_urls = {

@@ -85,7 +85,8 @@ the structured state a response carries over anything meant for display.
   the **pagination bar's own link** to the next page (`orders_page_link`: only
   inside the bar, only the orders path, so the bar's filter is kept) and reads
   the same page again in the readable form when the list is encrypted. It stops at a page
-  with nothing open and nothing delivered within `DELIVERED_LOOKBACK_DAYS`, at
+  with nothing open, nothing delivered within `DELIVERED_LOOKBACK_DAYS` and
+  nothing in the delivered reach (below) that is not cached yet, at
   a page adding no new order, and at `MAX_ORDER_PAGES` (one-shot warning only
   when a further page exists); a failed later page keeps what was read, a
   429/503 or a refused session fails the poll. amazon.nl has the bar.
@@ -142,12 +143,22 @@ the structured state a response carries over anything meant for display.
   cycle, stalest first; a delivered Business card loads none, so it is never
   counted and never waits;
   a delivered shipment is cached once it has a delivery date, or from the day
-  after it first read as delivered without one; nothing delivered longer ago than
-  `DELIVERED_LOOKBACK_DAYS` is followed). The cache (`client._final`) is
+  after it first read as delivered without one). Delivered longer ago than
+  `DELIVERED_LOOKBACK_DAYS`, a shipment is followed only within the
+  **delivered reach**, which the retention option sets (`set_delivered_reach`):
+  the newest N delivered shipments listed, or N days with the lookback as
+  floor. Without it a restart left the delivered list empty whatever the
+  option said. That backfill sorts behind every other shipment in the fan-out,
+  and the first refresh skips it (`backfill=False`, `backfill_pending`): it
+  holds up setup, and backfilling 10 shipments took 25 s on a real account.
+  `async_catch_up` runs it in the background once Home Assistant has started
+  (or straight after setup on a reload). The cache (`client._final`) is
   persisted in the Business-lines store (key `final`, #95): re-reading every
   delivered shipment after a restart made the first refresh hold up Home
-  Assistant's start for ~37 s on a busy account. Like `track_paths` it is
-  pruned to listed shipments, never by an empty list. The **idle tier**
+  Assistant's start for ~37 s on a busy account. It keeps listed shipments,
+  and unlisted ones still within the reach (the walk stops once a page needs
+  no reading, so an older delivery's page is not loaded any more); it is never
+  pruned by an empty list. The **idle tier**
   (`IDLE_INTERVAL_MINUTES`) is a local divergence from the suite's tiers
   because every poll costs several requests. So is the **due-today hot
   tier** (#90): an `in_transit` or `out_for_delivery` parcel whose window lies

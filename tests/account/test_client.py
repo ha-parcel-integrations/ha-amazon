@@ -1051,6 +1051,102 @@ async def test_the_walk_stops_at_a_page_of_old_deliveries():
     assert not any("page=1" in url for url in _gets(session))
 
 
+def _old(n: int, days_ago: int | None = None) -> str:
+    return _delivered_tile(
+        f"SHIPold{n:04d}",
+        days_ago=20 + n if days_ago is None else days_ago,
+        order_id=f"000-{n:07d}-0000009",
+    )
+
+
+def _old_pages(session: FakeSession, count: int) -> None:
+    for n in range(count):
+        order, shipment = f"000-{n:07d}-0000009", f"SHIPold{n:04d}"
+        session.add(
+            "GET",
+            f"pop?ref=ppx_test&orderId={order}&lineItemId=lineitem0001"
+            f"&shipmentId={shipment}",
+            FakeResponse(200, pop_page(track_path(shipment, order))),
+        )
+        session.add(
+            "GET",
+            f"orderId={order}&shipmentId={shipment}",
+            FakeResponse(200, track_page(tracking_id=f"TBA{n}")),
+        )
+
+
+async def test_old_deliveries_are_not_read_by_default():
+    session = _session(_old(0))
+    _old_pages(session, 1)
+
+    assert await _client(session).async_get_parcels() == []
+
+
+async def test_the_delivered_list_reaches_back_as_many_parcels_as_it_shows():
+    session = _session(_old(0), _old(1), _old(2))
+    _old_pages(session, 3)
+    client = _client(session)
+    client.set_delivered_reach("parcels", 2)
+
+    records = await client.async_get_parcels()
+
+    assert sorted(r["tracking_id"] for r in records) == ["TBA0", "TBA1"]
+
+
+async def test_a_days_retention_reaches_back_that_many_days():
+    session = _session(_old(0, days_ago=20), _old(1, days_ago=40))
+    _old_pages(session, 2)
+    client = _client(session)
+    client.set_delivered_reach("days", 30)
+
+    records = await client.async_get_parcels()
+
+    assert [r["tracking_id"] for r in records] == ["TBA0"]
+
+
+async def test_a_read_delivery_stays_once_its_page_is_no_longer_walked():
+    session = _paged_session([_old(0), _old(1)], [_old(2)])
+    _old_pages(session, 3)
+    client = _client(session)
+    client.set_delivered_reach("parcels", 3)
+
+    first = await client.async_get_parcels()
+    second = await client.async_get_parcels()
+
+    assert len(first) == len(second) == 3
+    # The second poll had nothing left to read on the first page.
+    assert sum("page=1" in url for url in _gets(session)) == 1
+
+
+async def test_reaching_back_waits_behind_the_parcels_on_their_way(monkeypatch):
+    monkeypatch.setattr(client_module, "MAX_TRACK_LOADS", 1)
+    session = _session(_old(0), _active_tile("SHIPactive1"))
+    _old_pages(session, 1)
+    _shipment(session, "SHIPactive1", milestone="IN_PROGRESS", tracking_id="TBA9")
+    client = _client(session)
+    client.set_delivered_reach("parcels", 5)
+
+    records = await client.async_get_parcels()
+
+    assert [r["tracking_id"] for r in records] == ["TBA9"]
+
+
+async def test_a_poll_without_backfill_leaves_old_deliveries_for_later():
+    session = _session(_old(0), _active_tile("SHIPactive1"))
+    _old_pages(session, 1)
+    _shipment(session, "SHIPactive1", milestone="IN_PROGRESS", tracking_id="TBA9")
+    client = _client(session)
+    client.set_delivered_reach("parcels", 5)
+
+    first = await client.async_get_parcels(backfill=False)
+    assert [r["tracking_id"] for r in first] == ["TBA9"]
+    assert client.backfill_pending is True
+
+    second = await client.async_get_parcels()
+    assert sorted(r["tracking_id"] for r in second) == ["TBA0", "TBA9"]
+    assert client.backfill_pending is False
+
+
 async def test_a_page_without_a_pagination_bar_is_the_only_page():
     session = _session(_order(1))
     tiles = await _client(session)._fetch_tiles(date.today())
