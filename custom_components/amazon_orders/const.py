@@ -58,8 +58,9 @@ KNOWN_CAPABILITIES = frozenset(
 # pending until a real pickup-point parcel shows one.
 # ``url`` is the shipment's own tracking link (or the order's, when a shipment
 # has none), ``history`` is the timestamped tracking timeline,
-# ``delivery_window`` comes from a tracking page that predicts one.
-CAPABILITIES = frozenset({"url", "history", "delivery_window"})
+# ``delivery_window`` comes from a tracking page that predicts one,
+# ``contents`` is the titles of the shipment's order lines.
+CAPABILITIES = frozenset({"contents", "url", "history", "delivery_window"})
 
 # Fields whose support is not confirmed yet — typically a carrier built without
 # a real parcel to check against. Leave this empty once the open questions are
