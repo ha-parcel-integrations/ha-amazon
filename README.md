@@ -51,7 +51,7 @@ Built on the [ha-parcel-integrations](https://ha-parcel-integrations.github.io/)
 - Amazon's proof-of-delivery photo as an image entity, for parcels Amazon's own fleet delivers (see [Delivery photo](#delivery-photo))
 - How many stops the driver still has before your parcel, while Amazon's own fleet is on its way (see [Stops away](#stops-away))
 - Opt-in: the driver on Home Assistant's map, updated every minute while Amazon's own fleet delivers your parcel (see [Live driver tracking](#live-driver-tracking))
-- Events + device triggers for no-code automations (parcel registered, status changed, delivered)
+- Events + device triggers for no-code automations (parcel registered, status changed, delivered, delivery time changed)
 - Opt-in per-parcel status history
 - Manual refresh button and a diagnostic last-update sensor
 
@@ -239,7 +239,7 @@ The `status` field is the carrier-agnostic enum shared by the whole integration 
 
 Amazon also reports other situations (a parcel waiting at a pickup point, a return, a delivery problem), but none of those have been seen on a real parcel yet, so they are not mapped. If your parcel shows `unknown`, the warning in the log names what Amazon said.
 
-Order-line wording is recognised in English, Dutch, French, German, Spanish, Italian, Swedish and Polish. The English wording is confirmed against other tools' sources, the main Dutch wording against real orders on amazon.com.be the main French wording against real orders on amazon.fr and "Llega hoy", "Llega mañana", "Llegará …" and "Entregado" against real orders on amazon.es; the rest are best guesses, so the first time one is used the log asks you to confirm it. Cancelled, returned and refunded lines are not shown.
+Order-line wording is recognised in English, Dutch, French, German, Spanish, Italian, Swedish and Polish. The main English wording is confirmed against real orders on amazon.com, the main Dutch wording against real orders on amazon.com.be, the main French wording against real orders on amazon.fr and "Llega hoy", "Llega mañana", "Llegará …" and "Entregado" against real orders on amazon.es; the rest are best guesses, so the first time one is used the log asks you to confirm it. Cancelled, returned and refunded lines are not shown.
 
 Amazon's own human-readable text is always available as `raw_status`.
 
@@ -338,6 +338,7 @@ The integration fires these on the event bus (also available as device triggers 
 | `amazon_orders_parcel_registered` | A new parcel appears in the active list |
 | `amazon_orders_parcel_status_changed` | A parcel's canonical status changes (`old_status` / `new_status` in the payload), except the final hop to delivered |
 | `amazon_orders_parcel_delivered` | A parcel is delivered |
+| `amazon_orders_parcel_delivery_time_changed` | A parcel's expected delivery time changes to a new value (`old_planned_from`, `new_planned_from`, `old_planned_to`, `new_planned_to` in the payload) |
 
 Every payload is the full normalised parcel plus the hub's `device_id`. Events are suppressed on the first refresh after start-up.
 

@@ -51,12 +51,11 @@ what was tried and failed) live in the private
 `carrier-research/amazon-logistics/api/` and are never copied here. This
 section keeps decisions only.
 
-**Sign-in durability, partly open.** The repo is public and released as 0.x;
-the maintainer built and shipped ahead of the research gate. A continuously
-polling install has held one sign-in for 4+ days across restarts without a
-reauth. Still unanswered: whether a sign-in survives days with Home Assistant
-off, and whether signing in on a second install with the same account ends the
-first one's sign-in. Settle both before 1.0.0.
+**Sign-in durability, partly open.** The maintainer built and shipped ahead of
+the research gate. Continuously polling installs hold one sign-in across
+restarts without a reauth. Still unanswered: whether a sign-in survives days
+with Home Assistant off, and whether signing in on a second install with the
+same account ends the first one's sign-in.
 
 Account model reading Amazon's own signed-in surfaces: a named maintainer
 exception for Amazon **only**, never a precedent for another carrier. Prefer
@@ -78,36 +77,32 @@ the structured state a response carries over anything meant for display.
   a few counts. A bot check and a new layout read the same otherwise. Only
   structure goes in, because users paste this line into public issues.
 - **Encrypted order cards are read again once.** Amazon sometimes serves the
-  orders page with its cards encrypted (`csd-encrypted-sensitive`) for its own
-  script to decrypt; the same path with `disableCsd=no-js` renders them
-  readable, so a page without order lines that carries the marker is fetched
-  once more that way. `describe_page` reports `encrypted yes` when even that
+  orders page with its cards encrypted for its own script to decrypt; a page
+  without order lines that carries the marker is fetched once more in the
+  readable form (`DISABLE_CSD_QUERY`). `describe_page` reports `encrypted yes` when even that
   stayed encrypted.
-- **The consumer orders list is read page by page** (#79): `page=0` is the
-  first, so later pages are `?page=N`. The client follows the **pagination
-  bar's own link** to page N (`orders_page_link`: only inside `a-pagination`,
-  only the orders path, so its `timeFilter` is kept) and reads the same page
-  again without the script when the list is encrypted. It stops at a page
+- **The consumer orders list is read page by page** (#79). The client follows
+  the **pagination bar's own link** to the next page (`orders_page_link`: only
+  inside the bar, only the orders path, so the bar's filter is kept) and reads
+  the same page again in the readable form when the list is encrypted. It stops at a page
   with nothing open and nothing delivered within `DELIVERED_LOOKBACK_DAYS`, at
   a page adding no new order, and at `MAX_ORDER_PAGES` (one-shot warning only
   when a further page exists); a failed later page keeps what was read, a
   429/503 or a refused session fails the poll. amazon.nl has the bar.
-  amazon.de has none (reporter, 2026-12-01): the page ends with a
-  `chunkState` script whose `nextStartIndex` names the next ten orders, read
-  as `?startIndex=<n>` (`orders_chunk_link`); the last chunk names none. A
+  amazon.de has none (reporter, 2026-12-01): its page names the next chunk
+  of orders itself (`orders_chunk_link`); the last chunk names none. A
   storefront paginating another way is read as one page. An old line
   whose wording or date can't be read keeps the walk going to the cap.
-- **`raw.stops_away` comes from the live map's callout** (`mapTracking.calloutMessage`,
-  confirmed on amazon.de by #24's reporter, 2026-11-09): text only, so it is
+- **`raw.stops_away` comes from the live map's callout** (confirmed on amazon.de by #24's reporter, 2026-11-09): text only, so it is
   parsed from "N Stopps entfernt", "N stops away" (the English wording is
-  reported by a browser-based Amazon tracker, not yet by our own users) or
+  plausible, not yet seen by our own users) or
   amazon.fr's "N livraisons avant la vôtre." (confirmed 2026-11-27; the
   singular is plausible), a trailing full stop allowed. The
   callout naming the parcel as the next stop reads as 0: "Du bist der nächste
   Halt" is confirmed on amazon.de (2026-11-23), the "Sie" and English forms are
   plausible. Other wording warns once, masked. The rest of
-  `mapTracking` is dropped from `page_state`: it holds the delivery address's
-  coordinates. No event for a count change, and the account poll is not made
+  the live map's state is dropped from `page_state`: it holds the delivery
+  address's coordinates. No event for a count change, and the account poll is not made
   faster for it (every poll loads several pages on the user's account).
 - **Live driver tracking is opt-in** (`CONF_LIVE_TRACKING`, off by default;
   built on amazon.fr captures of a real delivery, 2026-11-27, but not yet run
@@ -222,8 +217,9 @@ the structured state a response carries over anything meant for display.
   warns once even when the timeline resolves the status (maintainer decision): that warning is
   how the milestone map grows, so don't silence it.
 - **An untrackable shipment is assumed delivered** (#47, maintainer decision):
-  `exceptionStateIdentifier: UNTRACKABLE_STILL_EXPECTED_DELIVERED` (an amazon.de
-  letter without tracking) otherwise stays `in_transit` for good. Its promise
+  a shipment the page flags as untrackable but still expected
+  (`UNTRACKABLE_EXPECTED_DELIVERED`, an amazon.de letter without tracking)
+  otherwise stays `in_transit` for good. Its promise
   names a day ("Wahrscheinlich 14. Oktober zugestellt"), read forward from the
   order date into `raw["promised_on"]`; once that day is more than
   `UNTRACKABLE_GRACE` (3 days) past, the status is `delivered` ahead of the
@@ -259,9 +255,9 @@ the structured state a response carries over anything meant for display.
   `tomorrow`, a weekday: the next such day, today included; the first
   today, weekday or tomorrow word of any language in the text decides, after
   the per-language `window_day` patterns; Spanish `la mañana` is the morning,
-  not tomorrow), else **today** (maintainer decision, #77). The countdown
-  (`timeUntilPredictedDeliveryWindowEnd`) is not read: Amazon's predicted end
-  can fall well inside the announced window. So a day word a
+  not tomorrow), else **today** (maintainer decision, #77). Amazon's countdown
+  to its predicted end is not read: that end can fall well inside the
+  announced window. So a day word a
   language has no word for (`upcoming_weekdays`, `tomorrow`) is silently read
   as today: add the word. The fr, es, it, pl and sv weekdays and the fr, it,
   pl, sv "tomorrow" are plain vocabulary, not yet seen on a real Amazon line. Times that cannot be read (a reversed window) warn once.
@@ -304,9 +300,9 @@ the structured state a response carries over anything meant for display.
   real line has shown: `am <date>` is deliberately not read, and no other
   language is. The two
   weekday fields are separate on purpose — `upcoming_weekdays` names days
-  ahead, `past_weekdays` the past weekday a delivered line can carry. No structured date exists to prefer: an in-flight tracking page's
-  `promise.promiseMessage` carries the same text as the order line
-  ("Arriving tomorrow", seen 2026-10-25), `secondaryPromiseIdentifier` is `NONE`.
+  ahead, `past_weekdays` the past weekday a delivered line can carry. No structured date exists to prefer: an in-flight tracking page's promise
+  carries the same text as the order line ("Arriving tomorrow", seen
+  2026-10-25).
 - **Delivered day** from the order line's date, else from a relative word
   (today, yesterday, a French weekday within the past week). A day with no
   delivered event is midnight in Home Assistant's zone, never UTC, unless the
@@ -396,7 +392,7 @@ the structured state a response carries over anything meant for display.
   there and keep the mobile one. Whether Amazon takes our cookies with the
   desktop agent is unconfirmed, so a refusal of that retry never raises
   reauth: the mobile page stands, the client stops trying until a restart,
-  and it warns once. The order details' `photoOnDelivery` component is read
+  and it warns once. The order details' own delivery-photo component is read
   as a photo region too, so the photo comes either way.
 - **Amazon Business** (seen on amazon.fr): the orders page is an empty shell
   and the list comes from a separate call whose parameters and anti-forgery
