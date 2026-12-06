@@ -131,6 +131,12 @@ _SHIP_TO_BLOCK_RE = re.compile(
     r"\s*<div[^>]*>(.*?)</div>\s*<div[^>]*>(.*?)</div>",
     re.S,
 )
+# amazon.de's tracking page (desktop and mobile) has neither map card: one
+# paragraph per line, the name first and the town with its postcode last.
+_SHIPPING_ADDRESS_RE = re.compile(
+    r'<div[^>]*class="[^"]*\bshippingAddress\b[^"]*"[^>]*>(.*?)</div>', re.S
+)
+_PARAGRAPH_RE = re.compile(r"<p\b[^>]*>(.*?)</p>", re.S)
 _BREAK_RE = re.compile(r"<br\s*/?>", re.I)
 _TAG_RE = re.compile(r"<[^>]+>")
 _POD_SRC_RE = re.compile(r'\b(data-src|src)="([^"]+)"')
@@ -1040,7 +1046,11 @@ def _address_parts(fragment: str) -> dict[str, str | None]:
 
 
 def _mobile_ship_to(page: str) -> dict[str, str | None]:
-    """Read the recipient and address off the mobile order details page."""
+    """Read the recipient and address without a desktop map card.
+
+    The mobile order details page's map card or "Ship to" section, else the
+    shipping address section of amazon.de's tracking page.
+    """
     name = _MOBILE_NAME_RE.search(page)
     address = _MOBILE_ADDRESS_RE.search(page)
     if name and address:
@@ -1051,6 +1061,15 @@ def _mobile_ship_to(page: str) -> dict[str, str | None]:
     block = _SHIP_TO_BLOCK_RE.search(page)
     if block:
         return {"name": _clean_line(block.group(1)), **_address_parts(block.group(2))}
+    section = _SHIPPING_ADDRESS_RE.search(page)
+    if section:
+        lines = [
+            line
+            for part in _PARAGRAPH_RE.findall(section.group(1))
+            if (line := _clean_line(part))
+        ]
+        if lines:
+            return {"name": lines[0], **_address_parts("<br>".join(lines[1:]))}
     return {}
 
 

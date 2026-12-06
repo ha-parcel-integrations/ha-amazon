@@ -368,6 +368,39 @@ def test_ship_to_falls_back_to_the_mobile_ship_to_section():
     assert info.ship_to["postal_code"] == "75001"
 
 
+DE_SHIPPING_ADDRESS = (
+    '<div id="x1" class="a-row widgetContainer">'
+    '<h1 class="a-spacing-small widgetHeader">Versandadresse</h1>'
+    '<div class="a-row shippingAddress">'
+    "<p>MAX &amp; ERIKA MUSTERMANN</p><p>TESTSTRASSE 1</p><p>BERLIN 10115</p>"
+    '</div></div><div class="a-row lineDivider a-ws-row"></div>'
+)
+
+
+def test_ship_to_is_read_off_amazon_de_shipping_address():
+    info = parse_track_page(track_page(map_card=DE_SHIPPING_ADDRESS), TODAY)
+    assert info.ship_to == {
+        "name": "MAX & ERIKA MUSTERMANN",
+        "line1": "TESTSTRASSE 1",
+        "line2": None,
+        "city_state_zip": "BERLIN 10115",
+        "postal_code": "10115",
+    }
+
+
+def test_amazon_de_shipping_address_with_only_a_name():
+    page = '<div class="a-row shippingAddress"><p>MAX</p><p> </p></div>'
+    assert parse_track_page(page, TODAY).ship_to == {
+        "name": "MAX",
+        "line1": None,
+        "line2": None,
+        "city_state_zip": None,
+        "postal_code": None,
+    }
+    empty = '<div class="a-row shippingAddress"><p></p></div>'
+    assert parse_track_page(empty, TODAY).ship_to == {}
+
+
 def test_signed_out_page_is_recognised():
     assert looks_signed_out('<form><input type="password" name="password"></form>')
     assert not looks_signed_out(orders_page())

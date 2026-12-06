@@ -230,8 +230,11 @@ the structured state a response carries over anything meant for display.
   until a real name is seen).
 - **`receiver` and the ship-to address** come from the desktop tracking
   page's map card, else the mobile order details page's map card or "Ship to"
-  section (`receiver` = `raw["ship_to_name"]`, plus `ship_to_line1`, `_line2`,
-  `_city_state_zip`, `_postal_code`; the postal code is read for US ZIPs only).
+  section, else amazon.de's `shippingAddress` section (#97, desktop and mobile
+  alike, one paragraph per line, town before postcode) (`receiver` =
+  `raw["ship_to_name"]`, plus `ship_to_line1`, `_line2`, `_city_state_zip`,
+  `_postal_code`; the postal code is read only as a trailing five-digit
+  number, so a US ZIP or amazon.de's postcode, never e.g. a UK one).
   A locker shows its own address. All of it is redacted in diagnostics.
   There is no gift flag: the only signal is a gift message the buyer may delete.
 - **`pickup`** is `is_pickup(collected, status, event statuses)`: Amazon has no
