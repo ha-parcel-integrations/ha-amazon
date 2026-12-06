@@ -134,13 +134,15 @@ the structured state a response carries over anything meant for display.
   state warns once.
 - **Auth failure -> reauth once, then polling pauses** (`AmazonAuthError` ->
   `ConfigEntryAuthFailed`). 429 and 503 back off through the coordinator,
-  except a single shipment page refused that way (#49): that shipment keeps
-  its last record and goes to the back of the fan-out queue, and the poll
-  carries on. A second refused shipment page in a row is throttling, so it
-  fails the poll; the orders list itself always does. A refused shipment
-  counts as tried for `listing_complete`, so one page Amazon keeps refusing
-  does not hold back `registered` for good. The refused path (no query) is
-  logged at debug.
+  except a single shipment page that fails (#49; any status, a timeout or a
+  connection error): that shipment keeps its last record and goes to the back
+  of the fan-out queue, and the poll carries on. A second failed shipment page
+  in a row fails the poll (throttling, or an outage), unless it is a non-429/503
+  failure of a page that already failed before: a page Amazon no longer serves
+  (an archived order's 404) must not fail every poll. The orders list itself
+  always fails the poll. A failed shipment counts as tried for
+  `listing_complete`, so one page Amazon keeps refusing does not hold back
+  `registered` for good. The refused path (no query) is logged at debug.
 - **Fan-out is capped** (`MAX_TRACK_LOADS` shipments that load a page per
   cycle, stalest first; a delivered Business card loads none, so it is never
   counted and never waits;

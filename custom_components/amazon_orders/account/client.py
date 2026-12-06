@@ -131,9 +131,10 @@ class AmazonClient:
         self._last: dict[_ShipmentKey, tuple[dict[str, Any], datetime]] = {}
         # Day a shipment was first read as delivered without a delivery date.
         self._undated: dict[_ShipmentKey, date] = {}
-        # When a shipment's own page was last refused with 429/503, so one
-        # page Amazon keeps refusing waits its turn instead of failing every poll.
-        self._throttled: dict[_ShipmentKey, datetime] = {}
+        # When a shipment's own page last failed, so one page Amazon keeps
+        # refusing (or no longer serves) waits its turn instead of failing
+        # every poll.
+        self._deferred: dict[_ShipmentKey, datetime] = {}
         # Whether the last poll had read every shipment it lists at least once.
         self._listing_complete = True
         # Business: a delivered card drops its shipment and tracking link, so
@@ -673,8 +674,8 @@ class AmazonClient:
 
     def _last_tried(self, key: _ShipmentKey) -> datetime | None:
         tried = [self._last[key][1]] if key in self._last else []
-        if key in self._throttled:
-            tried.append(self._throttled[key])
+        if key in self._deferred:
+            tried.append(self._deferred[key])
         return max(tried, default=None)
 
     @property
@@ -700,7 +701,7 @@ class AmazonClient:
             groups.setdefault(tile.key, []).append(tile)
         self._last = {k: v for k, v in self._last.items() if k in groups}
         self._undated = {k: v for k, v in self._undated.items() if k in groups}
-        self._throttled = {k: v for k, v in self._throttled.items() if k in groups}
+        self._deferred = {k: v for k, v in self._deferred.items() if k in groups}
         if groups:  # An empty list may be a bad page, not an empty account.
             self._final = {k: v for k, v in self._final.items() if k in groups}
             self._photo_finals &= set(groups)
@@ -730,7 +731,7 @@ class AmazonClient:
         # Only a shipment that loads a page counts against the cap; a
         # delivered Business card is read off the list and costs nothing.
         loads = 0
-        refused_in_a_row = 0
+        failed_in_a_row = 0
         for key in work:
             if groups[key][0].follow:
                 if loads >= MAX_TRACK_LOADS:
@@ -740,16 +741,26 @@ class AmazonClient:
                 record = await self._read_shipment(
                     groups[key], today, key[0] in shipped_orders
                 )
-            except AmazonApiError as err:
-                # One refused page keeps the rest of the poll; a second in a
-                # row is Amazon throttling the account, so the poll backs off.
-                if err.status_code not in (429, 503) or refused_in_a_row:
+            except AmazonAuthError:
+                raise
+            except (AmazonApiError, aiohttp.ClientError, TimeoutError) as err:
+                status = err.status_code if isinstance(err, AmazonApiError) else None
+                known_bad = key in self._deferred
+                self._deferred[key] = datetime.now(timezone.utc)
+                # One failed page keeps the rest of the poll. A second in a row
+                # is Amazon throttling or failing the account, so the poll
+                # fails, unless that page already failed before: a page Amazon
+                # no longer serves must not fail every poll.
+                if failed_in_a_row and (status in (429, 503) or not known_bad):
                     raise
-                refused_in_a_row += 1
-                self._throttled[key] = datetime.now(timezone.utc)
+                failed_in_a_row += 1
+                _LOGGER.debug(
+                    "Keeping a shipment's last record: its page failed (%s)",
+                    f"HTTP {status}" if status else type(err).__name__,
+                )
                 continue
-            refused_in_a_row = 0
-            self._throttled.pop(key, None)
+            failed_in_a_row = 0
+            self._deferred.pop(key, None)
             self._photo_rereads.discard(key)
             self._last[key] = (record, datetime.now(timezone.utc))
             if self._is_final(key, groups[key], record, today):
@@ -764,7 +775,7 @@ class AmazonClient:
                 self._photo_finals.discard(key)
 
         self._listing_complete = all(
-            key in self._last or key in self._throttled for key in work
+            key in self._last or key in self._deferred for key in work
         )
         records: list[dict[str, Any]] = []
         for key in groups:

@@ -1179,11 +1179,45 @@ async def test_service_unavailable_is_reported_like_rate_limiting():
     assert excinfo.value.status_code == 503
 
 
-async def test_a_failing_pop_page_fails_the_poll():
+async def test_a_failing_pop_page_keeps_the_poll():
     session = _session(_active_tile("SHIPactive1"))
     session.add("GET", "shipmentId=SHIPactive1", FakeResponse(500, ""))
+    client = _client(session)
+
+    assert await client.async_get_parcels() == []
+    assert client.listing_complete is True
+
+
+async def test_a_page_amazon_no_longer_serves_never_fails_the_poll():
+    """An archived order answering 404 must not stop every later poll."""
+    session = _session(
+        _active_tile("SHIPactive1"),
+        _active_tile("SHIPactive2"),
+        _active_tile("SHIPactive3"),
+    )
+    _shipment(session, "SHIPactive3", milestone="IN_PROGRESS", tracking_id="TBA3")
+    session.add("GET", "shipmentId=SHIPactive1", FakeResponse(404, ""))
+    session.add("GET", "shipmentId=SHIPactive2", FakeResponse(404, ""))
+    client = _client(session)
+
+    # Both pages fail for the first time in a row: that looks like an outage.
     with pytest.raises(AmazonApiError):
-        await _client(session).async_get_parcels()
+        await client.async_get_parcels()
+    # From then on they are known to fail and wait behind the rest.
+    for _ in range(2):
+        records = await client.async_get_parcels()
+        assert [r["tracking_id"] for r in records] == ["TBA3"]
+
+
+async def test_a_timed_out_shipment_page_keeps_the_poll():
+    session = _session(_active_tile("SHIPactive1"), _active_tile("SHIPactive2"))
+    _shipment(session, "SHIPactive2", milestone="IN_PROGRESS", tracking_id="TBA2")
+    session.add("GET", "shipmentId=SHIPactive1", TimeoutError())
+    client = _client(session)
+
+    records = await client.async_get_parcels()
+
+    assert [r["tracking_id"] for r in records] == ["TBA2"]
 
 
 async def test_one_refused_shipment_page_keeps_the_rest_of_the_poll(caplog):
