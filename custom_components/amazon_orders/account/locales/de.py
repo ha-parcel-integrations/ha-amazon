@@ -10,6 +10,8 @@ LOCALE = Locale(
         "ankunft": ParcelStatus.IN_TRANSIT,
         "zustellung": ParcelStatus.IN_TRANSIT,
         "zustellung heute": ParcelStatus.OUT_FOR_DELIVERY,
+        # "Erwartet 10. Dezember–11. Dezember" (#96), "Erwartet bis Mittwoch".
+        "erwartet": ParcelStatus.IN_TRANSIT,
     },
     status_plausible={
         "geliefert": ParcelStatus.DELIVERED,
@@ -72,8 +74,9 @@ LOCALE = Locale(
     arrival=(
         # "Ankunft morgen", "Zustellung heute".
         r"(?:ankunft|zustellung)(?::\s*|\s+)(?P<rel>heute|morgen)",
-        # "Zustellung: 20. Oktober", "Zustellung: 20. Oktober - 21. Oktober".
-        r"(?:ankunft|zustellung)(?::\s*|\s+)(?P<d1>\d{1,2})\.\s*(?P<m1>[^\W\d_]+)"
+        # "Zustellung: 20. Oktober", "Zustellung: 20. Oktober - 21. Oktober",
+        # "Erwartet 10. Dezember–11. Dezember" (#96).
+        r"(?:ankunft|zustellung|erwartet)(?::\s*|\s+)(?P<d1>\d{1,2})\.\s*(?P<m1>[^\W\d_]+)"
         r"(?:\s*[-–—]\s*(?P<d2>\d{1,2})\.\s*(?P<m2>[^\W\d_]+))?",
         # "Zustellung: Freitag" (#27): the next such day, today included.
         r"zustellung(?::\s*|\s+)(?P<weekday>[^\W\d_]+)",

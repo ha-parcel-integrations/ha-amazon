@@ -1567,6 +1567,13 @@ ARRIVAL_TODAY = date(2026, 10, 25)
             (date(2026, 10, 30), date(2026, 11, 2)),
         ),
         ("Zustellung: 3. Januar", (date(2027, 1, 3), date(2027, 1, 3))),
+        # #96: amazon.de, no colon, an en dash without spaces.
+        (
+            "Erwartet 10. Dezember–11. Dezember",
+            (date(2026, 12, 10), date(2026, 12, 11)),
+        ),
+        ("Erwartet 27. Oktober", (date(2026, 10, 27), date(2026, 10, 27))),
+        ("Erwartet bis Mittwoch", None),
         ("Zustellung: 31. Februar", None),
         ("Zustellung: 3. Foo", None),
         # #48: amazon.es.

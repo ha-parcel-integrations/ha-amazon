@@ -202,7 +202,7 @@ the structured state a response carries over anything meant for display.
   confirmed table (English, plus the Dutch seen on amazon.com.be and amazon.nl, including the
   `retourzending gestart`/`voltooid` return lines, #94, the French
   seen on amazon.fr, the German delivered wording a reporter confirmed on
-  amazon.de, and amazon.es's `llega`/`llegará`, which are `in_transit` like
+  amazon.de, amazon.de's `erwartet` (#88, #96), and amazon.es's `llega`/`llegará`, which are `in_transit` like
   `arriving` because they show before the parcel leaves the depot, and
   `entregado`, #48; amazon.com's `now arriving`, a revised estimate that also
   reads `tomorrow`, `arriving now`, seen minutes before delivery and so
@@ -276,7 +276,9 @@ the structured state a response carries over anything meant for display.
   weekday, today included (#40); amazon.de's
   `Zustellung: <Wochentag>` (#27, colon optional) for the next such weekday,
   today included, `Ankunft`/`Zustellung` + `heute`/`morgen`, and
-  `Zustellung: 20. Oktober` or `Zustellung: 20. Oktober - 21. Oktober`;
+  `Zustellung: 20. Oktober` or `Zustellung: 20. Oktober - 21. Oktober`, and
+  `Erwartet 10. Dezember–11. Dezember` (#96; `Erwartet bis <Wochentag>` is
+  `in_transit` but gives no day: "by", not "on");
   amazon.es's `Llega hoy`/`Llega mañana` and `Llegará el 27 de noviembre`,
   a weekday ahead of the day allowed (#48: the reporter described its shape,
   not a verbatim line); amazon.nl's `Wordt bezorgd tussen 3 december en
