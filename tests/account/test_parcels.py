@@ -935,3 +935,11 @@ def test_a_parcel_delivered_to_a_pickup_point_waits_there(caplog):
     assert parcel["delivered"] is False
     assert parcel["delivered_at"] is None
     assert caplog.text == ""
+
+
+def test_the_sender_is_the_seller():
+    assert (
+        normalize_parcel({**active_record(), "seller": "EXAMPLE EU"})["sender"]
+        == "EXAMPLE EU"
+    )
+    assert normalize_parcel(active_record())["sender"] is None

@@ -7,6 +7,8 @@ state does not carry (the order line's status, the event timeline).
 
 from __future__ import annotations
 
+import base64
+import binascii
 import hashlib
 import html
 import json
@@ -140,6 +142,13 @@ _SHIP_TO_BLOCK_RE = re.compile(
 _SHIPPING_ADDRESS_RE = re.compile(
     r'<div[^>]*class="[^"]*\bshippingAddress\b[^"]*"[^>]*>(.*?)</div>', re.S
 )
+# The seller of each item on the order page, whatever the language: the
+# label comes before the colon, the seller after it.
+_MERCHANT_RE = re.compile(
+    r'<div[^>]*data-oui-component="orderedMerchant"([^>]*)>(.*?)</div>', re.S
+)
+_GROUPING_RE = re.compile(r'data-oui-grouping-id="(?:[\w.]*\.)?([A-Za-z0-9_=-]+)"')
+_GROUPING_SHIPMENT_RE = re.compile(r'\bs:"([^"]+)"')
 _PARAGRAPH_RE = re.compile(r"<p\b[^>]*>(.*?)</p>", re.S)
 _BREAK_RE = re.compile(r"<br\s*/?>", re.I)
 _TAG_RE = re.compile(r"<[^>]+>")
@@ -1077,6 +1086,41 @@ def _mobile_ship_to(page: str) -> dict[str, str | None]:
     return {}
 
 
+def _grouping_shipment(attributes: str) -> str | None:
+    """Return the shipment id an order-page item's grouping id encodes."""
+    match = _GROUPING_RE.search(attributes)
+    if not match:
+        return None
+    encoded = match.group(1)
+    try:
+        decoded = base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4))
+    except (binascii.Error, ValueError):
+        return None
+    found = _GROUPING_SHIPMENT_RE.search(decoded.decode("utf-8", "replace"))
+    return found.group(1) if found else None
+
+
+def parse_seller(page: str, shipment_id: str) -> str | None:
+    """Return who sold the shipment's items, from the order page.
+
+    An order shipped in parts may have a seller per shipment; the items of
+    this shipment decide, else the page's only seller.
+    """
+    sellers: list[tuple[str | None, str]] = []
+    for attributes, body in _MERCHANT_RE.findall(page):
+        text = " ".join(html.unescape(_TAG_RE.sub("", body)).split())
+        if ":" not in text:
+            continue
+        name = text.split(":", 1)[1].strip()
+        if name:
+            sellers.append((_grouping_shipment(attributes), name))
+    own = [name for shipment, name in sellers if shipment and shipment == shipment_id]
+    names = list(dict.fromkeys(own or [name for _, name in sellers]))
+    if not names or (not own and len(names) > 1):
+        return None
+    return ", ".join(names)
+
+
 def parse_ship_to(page: str) -> dict[str, str | None]:
     """Return the recipient and address of the tracking page's map card.
 
@@ -1273,6 +1317,7 @@ def build_record(
     *,
     read_at: datetime | None = None,
     ship_to: dict[str, str | None] | None = None,
+    seller: str | None = None,
 ) -> dict[str, Any]:
     """Assemble the raw shipment record the parcel mapping works on.
 
@@ -1327,6 +1372,7 @@ def build_record(
         "pop_path": lead.pop_path,
         "track_path": track_path,
         "page_state": track.state if track else {},
+        "seller": seller,
         "ship_to_name": ship_to.get("name"),
         "ship_to_line1": ship_to.get("line1"),
         "ship_to_line2": ship_to.get("line2"),

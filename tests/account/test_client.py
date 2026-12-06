@@ -963,6 +963,22 @@ async def test_a_restored_shipment_without_a_tracking_page_is_read_once_more():
     assert any("SHIPdone001" in url for _, url, _ in session.calls)
 
 
+async def test_a_restored_shipment_read_before_the_seller_is_read_once_more():
+    session = _session(_delivered_tile("SHIPdone001"))
+    _shipment(session, "SHIPdone001", events=DELIVERED_EVENTS)
+    before = _client(session)
+    await before.async_get_parcels()
+    stored = before.final_shipments
+    del stored[0][3]["seller"]
+
+    after = _client(session)
+    after.restore_final_shipments(stored)
+    session.calls.clear()
+    await after.async_get_parcels()
+
+    assert any("SHIPdone001" in url for _, url, _ in session.calls)
+
+
 async def test_the_order_page_names_the_receiver_without_a_tracking_page():
     session = _session(_delivered_tile("SHIPdone001"))
     session.add(
@@ -1332,6 +1348,28 @@ async def test_a_remembered_tracking_page_of_this_shipment_skips_the_order_line(
     gets = _gets(session)
     assert not any("your-orders/pop" in url for url in gets)
     assert any("ship-track" in url for url in gets)
+
+
+async def test_the_seller_stays_when_the_order_page_is_skipped():
+    session = _session(_active_tile("SHIPactive1"))
+    _shipment(session, "SHIPactive1", milestone="IN_PROGRESS")
+    session.add(
+        "GET",
+        "pop?ref=ppx_test&orderId=000-0000001-0000001&lineItemId=lineitem0001"
+        "&shipmentId=SHIPactive1",
+        FakeResponse(
+            200,
+            pop_page(track_path("SHIPactive1"))
+            + '<div data-oui-component="orderedMerchant"><span>Sold by: Shop</span>'
+            "</div>",
+        ),
+    )
+    client = _client(session)
+
+    [first] = await client.async_get_parcels()
+    [second] = await client.async_get_parcels()
+
+    assert first["seller"] == second["seller"] == "Shop"
 
 
 async def test_a_page_amazon_no_longer_serves_never_fails_the_poll():

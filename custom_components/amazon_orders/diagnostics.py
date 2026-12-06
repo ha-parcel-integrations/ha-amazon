@@ -36,6 +36,8 @@ TO_REDACT = {
     "track_path",
     "page_state",
     "order_status_note",
+    # a marketplace seller can be a private person
+    "seller",
     "ship_to_name",
     "ship_to_line1",
     "ship_to_line2",

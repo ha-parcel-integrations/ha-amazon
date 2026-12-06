@@ -60,6 +60,7 @@ from .pages import (
     parse_live_location,
     parse_live_token,
     parse_order_tiles,
+    parse_seller,
     parse_ship_to,
     parse_track_link,
     parse_track_page,
@@ -518,9 +519,11 @@ class AmazonClient:
             ):
                 continue
             key = (item[0], item[1], item[2])
-            # Read before its tracking link was recognised: read once more.
-            if not item[3].get("track_path") and item[3].get("barcode_source") != (
-                "tracking_id"
+            # Read before its tracking link was recognised, or before the
+            # seller was read: read once more.
+            if "seller" not in item[3] or (
+                not item[3].get("track_path")
+                and item[3].get("barcode_source") != "tracking_id"
             ):
                 continue
             final[key] = item[3]
@@ -568,7 +571,12 @@ class AmazonClient:
                 remembered, shipment_id, order_shipped
             ):
                 remembered = None
-            if remembered and shipment_id and link_shipment(remembered) == shipment_id:
+            if (
+                remembered
+                and shipment_id
+                and link_shipment(remembered) == shipment_id
+                and tiles[0].key in self._last
+            ):
                 # Naming this very shipment, it is what the order line's page
                 # would link again; loading that page only costs a request.
                 track_path = remembered
@@ -619,12 +627,20 @@ class AmazonClient:
             track,
             read_at=dt_util.now(),
             ship_to=parse_ship_to(lead_page) if lead_page else None,
+            seller=self._seller(tiles[0], lead_page),
         )
         if track is not None and track.delivery_photo_url:
             self._photo_urls[record_shipment(record)] = track.delivery_photo_url
         if track is not None and track.tracking_id and track.live_token and track_path:
             self._live[track.tracking_id] = (track_path, track.live_token)
         return record
+
+    def _seller(self, lead: OrderTile, lead_page: str | None) -> str | None:
+        """Read the seller off the order page, else keep the last one read."""
+        if lead_page is not None:
+            return parse_seller(lead_page, lead.shipment_id)
+        last = self._last.get(lead.key)
+        return last.record.get("seller") if last else None
 
     async def _fetch_track_page(self, path: str) -> str:
         """Load a tracking page, as a desktop browser where Amazon needs that.

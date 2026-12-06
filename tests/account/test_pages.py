@@ -23,6 +23,7 @@ from custom_components.amazon_orders.account.pages import (
     parse_delivery_photo,
     parse_live_location,
     parse_order_tiles,
+    parse_seller,
     parse_track_link,
 )
 from custom_components.amazon_orders.account.pages import (
@@ -2085,3 +2086,36 @@ def test_the_next_chunk_of_an_orders_list_comes_from_its_chunk_state(state, expe
 def test_a_page_without_a_chunk_state_has_no_next_chunk():
     other = '<script type="a-state" data-a-state="{&quot;key&quot;:&quot;other&quot;}">{"nextStartIndex":10}</script>'
     assert orders_chunk_link(other) is None
+
+
+def _merchant(name_html: str, shipment: str | None) -> str:
+    import base64
+
+    grouping = ""
+    if shipment:
+        payload = f'{{_v:1,o:"000-0000001-0000001",p:1,s:"{shipment}"}}'.encode()
+        encoded = base64.urlsafe_b64encode(payload).decode().rstrip("=")
+        grouping = f' data-oui-grouping-id="amzn1.rexfed.grouping.{encoded}"'
+    return (
+        f'<div data-oui-component="orderedMerchant" data-oui-variant="MOBILE"{grouping}>'
+        f'<span class="a-size-small">{name_html}</span></div>'
+    )
+
+
+def test_the_seller_of_this_shipment_is_read_in_any_language():
+    page = _merchant(
+        'Verkocht door : <a class="a-link-normal" href="/gp/aag/main?seller=X">'
+        "EXAMPLE EU</a>",
+        "Tfirst0001",
+    ) + _merchant("Sold by: Other Shop", "Tsecond001")
+    assert parse_seller(page, "Tfirst0001") == "EXAMPLE EU"
+    assert parse_seller(page, "Tsecond001") == "Other Shop"
+
+
+def test_without_a_grouping_only_a_single_seller_is_taken():
+    assert parse_seller(_merchant("Verkauft von: Amazon.de", None), "T1") == (
+        "Amazon.de"
+    )
+    two = _merchant("Vendu par : A", None) + _merchant("Vendu par : B", None)
+    assert parse_seller(two, "T1") is None
+    assert parse_seller("<html></html>", "T1") is None

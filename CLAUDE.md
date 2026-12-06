@@ -243,7 +243,16 @@ the structured state a response carries over anything meant for display.
   milestone, and `delivered_at` is that day, never empty, because the
   `days` retention keeps an empty `delivered_at` for good. A promise naming no
   readable day warns once and the shipment stays in transit.
-- **`None` on purpose:** `sender`, `weight`, `dimensions` (`pickup_point` too,
+- **`sender` is the seller** the order page names per item
+  (`data-oui-component="orderedMerchant"`, "label : seller" in any language,
+  `raw["seller"]`, maintainer decision). An order shipped in parts picks the
+  items whose grouping id encodes this shipment; without one, the page's only
+  seller, never a guess among several. A tracking page has no seller, so a
+  read that skips the order page keeps the last seller; the order page is
+  always loaded on a shipment's first read after a restart. A cached delivered
+  shipment stored without the `seller` key predates this and is read once more. Redacted in
+  diagnostics: a marketplace seller can be a private person.
+- **`None` on purpose:** `weight`, `dimensions` (`pickup_point` too,
   until a real name is seen).
 - **`receiver` and the ship-to address** come from the desktop tracking
   page's map card, else the mobile order details page's map card or "Ship to"
