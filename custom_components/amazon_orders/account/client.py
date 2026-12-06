@@ -1,7 +1,6 @@
 """Amazon account client: sign in from the stored token, read order pages.
 
-Each poll renews the access token, exchanges the refresh token for fresh
-website cookies, reads the orders page and follows the order lines that are
+Each poll exchanges the refresh token for fresh website cookies, reads the orders page and follows the order lines that are
 still moving. The contract the coordinator relies on:
 
 * :class:`AmazonAuthError` only when Amazon no longer accepts the stored
@@ -33,7 +32,7 @@ from ..const import (
     REQUEST_PAUSE_SECONDS,
     ParcelStatus,
 )
-from .auth import exchange_token_for_cookies, refresh_access_token
+from .auth import exchange_token_for_cookies
 from .errors import AmazonApiError, AmazonAuthError, AmazonLiveRefusedError
 from .locales import classify_order_text
 from .pages import (
@@ -115,7 +114,6 @@ class AmazonClient:
         self._domain = domain
         self._refresh_token = refresh_token
         self._session = session
-        self._api_host: str | None = None
         self._requests = 0
         # Shipments read in full once delivered are never fetched again, not
         # even after a restart: they are stored with the entry (#95).
@@ -153,13 +151,7 @@ class AmazonClient:
         self._desktop_track: bool | None = None
 
     async def _authenticate(self) -> None:
-        """Renew the access token and mint fresh website cookies."""
-        self._api_host, _ = await refresh_access_token(
-            self._session,
-            self._domain,
-            self._refresh_token,
-            preferred_host=self._api_host,
-        )
+        """Mint fresh website cookies from the refresh token."""
         cookies = await exchange_token_for_cookies(
             self._session, self._domain, self._refresh_token
         )

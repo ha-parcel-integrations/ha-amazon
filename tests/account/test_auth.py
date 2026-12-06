@@ -12,7 +12,6 @@ from custom_components.amazon_orders.account.auth import (
     extract_authorization_code,
     new_code_verifier,
     new_device_serial,
-    refresh_access_token,
     register_device,
 )
 from custom_components.amazon_orders.account.errors import (
@@ -222,38 +221,6 @@ async def test_non_object_body_is_an_api_error():
     session.add("POST", "/auth/register", FakeResponse(200, ["nope"]))
     with pytest.raises(AmazonApiError):
         await register_device(session, DOMAIN, "S", "v", "c")
-
-
-# ---------------------------------------------------------------------------
-# refresh_access_token
-# ---------------------------------------------------------------------------
-
-
-async def test_refresh_returns_the_access_token_and_prefers_the_known_host():
-    session = FakeSession()
-    session.add("POST", "/auth/token", FakeResponse(200, {"access_token": "new"}))
-
-    host, token = await refresh_access_token(
-        session, DOMAIN, "refresh", preferred_host=FALLBACK_API_HOST
-    )
-
-    assert (host, token) == (FALLBACK_API_HOST, "new")
-    assert session.calls[0][1].startswith(f"https://{FALLBACK_API_HOST}/")
-    assert session.calls[0][2]["data"]["source_token"] == "refresh"
-
-
-async def test_refresh_without_an_access_token_is_an_auth_error():
-    session = FakeSession()
-    session.add("POST", "/auth/token", FakeResponse(200, {}))
-    with pytest.raises(AmazonAuthError):
-        await refresh_access_token(session, DOMAIN, "refresh")
-
-
-async def test_refresh_rejected_is_an_auth_error():
-    session = FakeSession()
-    session.add("POST", "/auth/token", FakeResponse(401, {}))
-    with pytest.raises(AmazonAuthError):
-        await refresh_access_token(session, DOMAIN, "refresh")
 
 
 # ---------------------------------------------------------------------------

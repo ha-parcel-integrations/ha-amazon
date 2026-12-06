@@ -101,12 +101,8 @@ def extract_authorization_code(landing_url: str) -> str | None:
     return values[0] if values else None
 
 
-def _api_hosts(domain: str, preferred: str | None) -> list[str]:
-    hosts = [f"api.{domain}", FALLBACK_API_HOST]
-    if preferred in hosts:
-        hosts.remove(preferred)
-        hosts.insert(0, preferred)
-    return list(dict.fromkeys(hosts))
+def _api_hosts(domain: str) -> list[str]:
+    return list(dict.fromkeys([f"api.{domain}", FALLBACK_API_HOST]))
 
 
 def _is_rejection(status: int) -> bool:
@@ -118,8 +114,6 @@ async def _post_api(
     session: aiohttp.ClientSession,
     domain: str,
     path: str,
-    *,
-    preferred_host: str | None = None,
     **request: Any,
 ) -> tuple[str, dict[str, Any]]:
     """POST to the regional API host, falling back to the global one.
@@ -130,7 +124,7 @@ async def _post_api(
     """
     statuses: list[int] = []
     last_error: aiohttp.ClientError | TimeoutError | None = None
-    for host in _api_hosts(domain, preferred_host):
+    for host in _api_hosts(domain):
         try:
             async with session.post(f"https://{host}{path}", **request) as response:
                 if response.status == 200:
@@ -215,29 +209,6 @@ async def register_device(
 
 def _text(value: Any) -> str | None:
     return str(value) if value else None
-
-
-async def refresh_access_token(
-    session: aiohttp.ClientSession,
-    domain: str,
-    refresh_token: str,
-    *,
-    preferred_host: str | None = None,
-) -> tuple[str, str]:
-    """Renew the access token; returns the answering host and the token."""
-    data = {
-        **_TOKEN_FIELDS,
-        "source_token": refresh_token,
-        "requested_token_type": "access_token",
-        "source_token_type": "refresh_token",
-    }
-    host, body = await _post_api(
-        session, domain, "/auth/token", preferred_host=preferred_host, data=data
-    )
-    token = body.get("access_token")
-    if not token:
-        raise AmazonAuthError("refresh returned no access token")
-    return host, str(token)
 
 
 async def exchange_token_for_cookies(

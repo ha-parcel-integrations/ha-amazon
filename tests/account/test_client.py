@@ -94,7 +94,6 @@ def _active_tile(shipment: str, **kwargs) -> str:
 
 def _session(*tiles: str, orders_status: int = 200) -> FakeSession:
     session = FakeSession()
-    session.add("POST", "/auth/token", FakeResponse(200, {"access_token": "new"}))
     session.add("POST", "/ap/exchangetoken/cookies", FakeResponse(200, COOKIES))
     session.add("GET", "/gp/css/order-history", FakeResponse(200, orders_page()))
     session.add(
@@ -291,8 +290,9 @@ async def test_poll_authenticates_then_reads_orders_pop_and_track():
     assert records[0]["carrier_code"] == "DRAGONFLY"
     assert records[0]["milestone"] == "IN_PROGRESS"
     posts = [url for method, url, _ in session.calls if method == "POST"]
-    assert posts[0].endswith("/auth/token")
-    assert posts[1].endswith("/ap/exchangetoken/cookies")
+    # Only the cookie exchange: the access token is never needed.
+    assert len(posts) == 1
+    assert posts[0].endswith("/ap/exchangetoken/cookies")
     gets = _gets(session)
     assert gets[0].endswith("/your-orders/orders")
     assert "your-orders/pop" in gets[1]
@@ -810,14 +810,6 @@ async def test_pause_between_page_loads(monkeypatch):
     assert sleeps == [1.5, 1.5]
 
 
-async def test_regional_api_host_is_remembered_between_polls():
-    session = _session()
-    client = _client(session)
-    await client.async_get_parcels()
-    await client.async_get_parcels()
-    assert client._api_host == f"api.{COUNTRY}"
-
-
 # ---------------------------------------------------------------------------
 # the fan-out cap
 # ---------------------------------------------------------------------------
@@ -1158,7 +1150,7 @@ async def test_a_password_form_is_an_auth_error():
 
 async def test_a_rejected_refresh_token_is_an_auth_error():
     session = FakeSession()
-    session.add("POST", "/auth/token", FakeResponse(400, {}))
+    session.add("POST", "/ap/exchangetoken/cookies", FakeResponse(400, {}))
     with pytest.raises(AmazonAuthError):
         await _client(session).async_get_parcels()
 
