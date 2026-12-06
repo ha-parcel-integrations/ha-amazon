@@ -75,6 +75,8 @@ from ..payloads import (
             ParcelStatus.DELIVERED,
         ),
         ("Package delivered to the mailroom.", ParcelStatus.DELIVERED),
+        # en, amazon.com (#100)
+        ("Delivery appointment scheduled", ParcelStatus.IN_TRANSIT),
         # nl, from an amazon.com.be tracking page
         ("Je pakket is aangekomen bij een Amazon-faciliteit", ParcelStatus.IN_TRANSIT),
         ("Je pakket heeft een Amazon-faciliteit verlaten", ParcelStatus.IN_TRANSIT),

@@ -96,6 +96,8 @@ LOCALE = Locale(
         # amazon.com's own fleet (#83).
         "driver is nearby and arriving soon": ParcelStatus.OUT_FOR_DELIVERY,
         "package delayed in transit": ParcelStatus.IN_TRANSIT,
+        # amazon.com, logged before the day's delivery window (#100).
+        "delivery appointment scheduled": ParcelStatus.IN_TRANSIT,
         "out for delivery": ParcelStatus.OUT_FOR_DELIVERY,
         "delivered to customer": ParcelStatus.DELIVERED,
         "delivered to letterbox": ParcelStatus.DELIVERED,
