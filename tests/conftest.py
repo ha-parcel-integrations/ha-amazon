@@ -1,6 +1,7 @@
 """pytest configuration for the Amazon test suite."""
 
 import sys
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from pytest_homeassistant_custom_component.plugins import hass  # noqa: F401
@@ -55,3 +56,19 @@ if sys.platform == "win32":
     from aiohttp.resolver import ThreadedResolver
 
     _ha_aiohttp_client.AsyncResolver = ThreadedResolver
+
+
+@pytest.fixture(autouse=True)
+def no_amazon_on_removal():
+    """Removing an entry must not reach the real Amazon API from any test."""
+    with (
+        patch(
+            "custom_components.amazon_orders.refresh_access_token",
+            AsyncMock(return_value="token"),
+        ),
+        patch(
+            "custom_components.amazon_orders.deregister_device",
+            AsyncMock(return_value=True),
+        ),
+    ):
+        yield

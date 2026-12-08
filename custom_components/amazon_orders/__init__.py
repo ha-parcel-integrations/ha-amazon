@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from dataclasses import dataclass
 
@@ -11,14 +12,19 @@ from homeassistant.core import CoreState, HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.start import async_at_started
 
+from .account.auth import deregister_device, refresh_access_token
 from .account.client import AmazonClient
 from .account.coordinator import AmazonCoordinator, business_lines_store
+from .account.errors import AmazonApiError, AmazonAuthError
 from .const import CONF_COUNTRY, CONF_REFRESH_TOKEN, DOMAIN, PLATFORMS
 from .contents import ContentsStore
 from .handoff import HandOff, async_clear_issues
 from .services import async_setup_services, async_unload_services
 
 _LOGGER = logging.getLogger(__name__)
+
+
+DEREGISTER_TIMEOUT = 15
 
 
 @dataclass
@@ -109,7 +115,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: AmazonConfigEntry) -> b
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: AmazonConfigEntry) -> None:
-    """Forget what this entry stored: hand-offs, Business lines, contents, issues."""
+    """Sign the device out of Amazon, then forget what this entry stored."""
+    await _async_deregister(hass, entry)
     await HandOff(hass, entry.entry_id, entry.options).async_remove()
     await business_lines_store(hass, entry.entry_id).async_remove()
     await ContentsStore(hass, entry.entry_id).async_remove()
@@ -120,3 +127,22 @@ async def async_remove_entry(hass: HomeAssistant, entry: AmazonConfigEntry) -> N
         for other in hass.config_entries.async_entries(DOMAIN)
     ):
         async_clear_issues(hass)
+
+
+async def _async_deregister(hass: HomeAssistant, entry: AmazonConfigEntry) -> None:
+    """Best effort: removal must never wait on, or fail because of, Amazon."""
+    refresh_token = entry.data.get(CONF_REFRESH_TOKEN)
+    if not refresh_token:
+        return
+    session = async_get_clientsession(hass)
+    try:
+        async with asyncio.timeout(DEREGISTER_TIMEOUT):
+            access_token = await refresh_access_token(
+                session, entry.data[CONF_COUNTRY], refresh_token
+            )
+            if not await deregister_device(
+                session, entry.data[CONF_COUNTRY], access_token
+            ):
+                _LOGGER.debug("Amazon did not accept the device deregistration")
+    except (aiohttp.ClientError, TimeoutError, AmazonApiError, AmazonAuthError) as err:
+        _LOGGER.debug("Could not deregister the device with Amazon: %r", err)

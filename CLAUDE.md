@@ -51,6 +51,13 @@ what was tried and failed) live in the private
 `carrier-research/amazon-logistics/api/` and are never copied here. This
 section keeps decisions only.
 
+**Removing an entry deregisters its device, best effort.** `async_remove_entry`
+signs the "Home Assistant Parcels" device out of the Amazon account so it does
+not linger in the device list. It never raises, never blocks removal, has a
+short timeout and is never retried; a failure is one debug line. The entry
+stores only the storefront domain, so the regional-then-global API host
+fallback runs again.
+
 **Variants are layouts, not countries.** Every page shape is tried on every
 storefront; the storefront named next to a shape below is where it was first
 seen, not where it lives. A probe of amazon.nl (2026-12-06) found shapes first

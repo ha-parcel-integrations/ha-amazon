@@ -1,5 +1,6 @@
 """Tests for Amazon setup and unload."""
 
+import asyncio
 from unittest.mock import AsyncMock, patch
 
 import aiohttp
@@ -248,3 +249,86 @@ async def test_unreadable_line_is_not_counted_by_the_incoming_sensor(hass):
         await hass.async_block_till_done()
 
     assert hass.states.get("sensor.amazon_amazon_nl_incoming_parcels").state == "1"
+
+
+AUTH = "custom_components.amazon_orders"
+
+
+async def _remove(hass, entry):
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_remove(entry.entry_id)
+    assert hass.config_entries.async_get_entry(entry.entry_id) is None
+
+
+async def test_removal_deregisters_the_device(hass):
+    with (
+        patch(f"{AUTH}.refresh_access_token", AsyncMock(return_value="tok")) as refresh,
+        patch(f"{AUTH}.deregister_device", AsyncMock(return_value=True)) as dereg,
+    ):
+        await _remove(hass, _entry())
+
+    assert refresh.await_args.args[1:] == (COUNTRY, "refresh")
+    assert dereg.await_args.args[1:] == (COUNTRY, "tok")
+
+
+async def test_removal_survives_a_refused_deregistration(hass, caplog):
+    caplog.set_level("DEBUG")
+    with (
+        patch(f"{AUTH}.refresh_access_token", AsyncMock(return_value="tok")),
+        patch(f"{AUTH}.deregister_device", AsyncMock(return_value=False)),
+    ):
+        await _remove(hass, _entry())
+
+    assert "did not accept" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        AmazonAuthError("HTTP 401"),
+        AmazonApiError("HTTP 500"),
+        aiohttp.ServerDisconnectedError(),
+        TimeoutError(),
+    ],
+    ids=["rejected", "outage", "network", "timeout"],
+)
+async def test_removal_survives_a_failed_token_refresh(hass, error):
+    with (
+        patch(f"{AUTH}.refresh_access_token", AsyncMock(side_effect=error)),
+        patch(f"{AUTH}.deregister_device", AsyncMock()) as dereg,
+    ):
+        await _remove(hass, _entry())
+
+    dereg.assert_not_awaited()
+
+
+async def test_removal_survives_a_network_error_on_deregister(hass):
+    with (
+        patch(f"{AUTH}.refresh_access_token", AsyncMock(return_value="tok")),
+        patch(
+            f"{AUTH}.deregister_device",
+            AsyncMock(side_effect=aiohttp.ServerDisconnectedError()),
+        ),
+    ):
+        await _remove(hass, _entry())
+
+
+async def test_removal_gives_up_after_the_timeout(hass):
+    async def hang(*_):
+        await asyncio.sleep(60)
+
+    with (
+        patch(f"{AUTH}.DEREGISTER_TIMEOUT", 0.01),
+        patch(f"{AUTH}.refresh_access_token", hang),
+    ):
+        await _remove(hass, _entry())
+
+
+async def test_removal_without_a_refresh_token_skips_amazon(hass):
+    entry = MockConfigEntry(
+        domain=DOMAIN, title=COUNTRY, unique_id=COUNTRY, data={CONF_COUNTRY: COUNTRY}
+    )
+    with patch(f"{AUTH}.refresh_access_token", AsyncMock()) as refresh:
+        await _remove(hass, entry)
+
+    refresh.assert_not_awaited()

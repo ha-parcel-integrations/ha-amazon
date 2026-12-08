@@ -8,10 +8,12 @@ import pytest
 from custom_components.amazon_orders.account.auth import (
     FALLBACK_API_HOST,
     build_sign_in_url,
+    deregister_device,
     exchange_token_for_cookies,
     extract_authorization_code,
     new_code_verifier,
     new_device_serial,
+    refresh_access_token,
     register_device,
 )
 from custom_components.amazon_orders.account.errors import (
@@ -294,3 +296,51 @@ async def test_exchange_without_cookies_is_an_auth_error(body):
     session.add("POST", "/ap/exchangetoken/cookies", FakeResponse(200, body))
     with pytest.raises(AmazonAuthError):
         await exchange_token_for_cookies(session, DOMAIN, "refresh")
+
+
+async def test_refresh_access_token_posts_the_refresh_token():
+    session = FakeSession()
+    session.add("POST", "/auth/token", FakeResponse(200, {"access_token": "Atna|a"}))
+
+    assert await refresh_access_token(session, DOMAIN, "Atnr|r") == "Atna|a"
+
+    _, url, kwargs = session.calls[0]
+    assert url == f"https://api.{DOMAIN}/auth/token"
+    assert kwargs["data"]["source_token"] == "Atnr|r"
+    assert kwargs["data"]["requested_token_type"] == "access_token"
+
+
+@pytest.mark.parametrize("body", [{}, {"access_token": ""}, {"access_token": 5}])
+async def test_refresh_without_an_access_token_is_an_auth_error(body):
+    session = FakeSession()
+    session.add("POST", "/auth/token", FakeResponse(200, body))
+
+    with pytest.raises(AmazonAuthError):
+        await refresh_access_token(session, DOMAIN, "r")
+
+
+async def test_deregister_sends_the_bearer_token():
+    session = FakeSession()
+    session.add("POST", "/auth/deregister", FakeResponse(200, None))
+
+    assert await deregister_device(session, DOMAIN, "tok") is True
+
+    _, url, kwargs = session.calls[0]
+    assert url == f"https://api.{DOMAIN}/auth/deregister"
+    assert kwargs["headers"] == {"Authorization": "Bearer tok"}
+    assert kwargs["json"] == {"requested_deregister_type": "deregister_device"}
+
+
+async def test_deregister_falls_back_to_the_global_host():
+    session = FakeSession()
+    session.add("POST", f"api.{DOMAIN}", connector_error())
+    session.add("POST", FALLBACK_API_HOST, FakeResponse(200, None))
+
+    assert await deregister_device(session, DOMAIN, "tok") is True
+
+
+async def test_deregister_refused_everywhere_is_false():
+    session = FakeSession()
+    session.add("POST", "/auth/deregister", FakeResponse(401, None))
+
+    assert await deregister_device(session, DOMAIN, "tok") is False

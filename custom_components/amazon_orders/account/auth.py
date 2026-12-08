@@ -212,6 +212,45 @@ def _text(value: Any) -> str | None:
     return str(value) if value else None
 
 
+async def refresh_access_token(
+    session: aiohttp.ClientSession, domain: str, refresh_token: str
+) -> str:
+    """Trade the refresh token for a short-lived access token."""
+    data = {
+        **_TOKEN_FIELDS,
+        "source_token": refresh_token,
+        "source_token_type": "refresh_token",
+        "requested_token_type": "access_token",
+    }
+    _, body = await _post_api(session, domain, "/auth/token", data=data)
+    access_token = body.get("access_token")
+    if not isinstance(access_token, str) or not access_token:
+        raise AmazonAuthError("token refresh returned no access token")
+    return access_token
+
+
+async def deregister_device(
+    session: aiohttp.ClientSession, domain: str, access_token: str
+) -> bool:
+    """Sign this device out of the Amazon account; whether a host accepted it.
+
+    The reply body carries nothing we need, so unlike ``_post_api`` it is not
+    parsed: a 200 is the whole answer.
+    """
+    for host in _api_hosts(domain):
+        try:
+            async with session.post(
+                f"https://{host}/auth/deregister",
+                json={"requested_deregister_type": "deregister_device"},
+                headers={"Authorization": f"Bearer {access_token}"},
+            ) as response:
+                if response.status == 200:
+                    return True
+        except (aiohttp.ClientError, TimeoutError):
+            continue
+    return False
+
+
 async def exchange_token_for_cookies(
     session: aiohttp.ClientSession, domain: str, refresh_token: str
 ) -> list[dict[str, Any]]:

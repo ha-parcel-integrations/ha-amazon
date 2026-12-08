@@ -204,7 +204,7 @@ delivery is treated as "hot" and polled every 15 minutes until it is delivered.
 
 ## Removal
 
-Standard HA removal applies: **Settings → Devices & Services → Amazon → ⋮ → Delete**. Your stored sign-in is removed with the entry.
+Standard HA removal applies: **Settings → Devices & Services → Amazon → ⋮ → Delete**. Your stored sign-in is removed with the entry, and the "Home Assistant Parcels" device is signed out of your Amazon account too (if Amazon cannot be reached, remove it there yourself).
 
 ## Sensors
 
