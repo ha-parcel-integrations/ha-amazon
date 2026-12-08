@@ -79,8 +79,9 @@ LOCALE = Locale(
         # "Erwartet 10. Dezember–11. Dezember" (#96).
         r"(?:ankunft|zustellung|erwartet)(?::\s*|\s+)(?P<d1>\d{1,2})\.\s*(?P<m1>[^\W\d_]+)"
         r"(?:\s*[-–—]\s*(?P<d2>\d{1,2})\.\s*(?P<m2>[^\W\d_]+))?",
-        # "Zustellung: Freitag" (#27): the next such day, today included.
-        r"zustellung(?::\s*|\s+)(?P<weekday>[^\W\d_]+)",
+        # "Zustellung: Freitag" (#27), "Ankunft Freitag": the next such day,
+        # today included. amazon.de alternates the two between polls.
+        r"(?:ankunft|zustellung)(?::\s*|\s+)(?P<weekday>[^\W\d_]+)",
     ),
     window_day=(
         # "Ankunft heute 7h – 13h" (#37): amazon.de sends no countdown.
