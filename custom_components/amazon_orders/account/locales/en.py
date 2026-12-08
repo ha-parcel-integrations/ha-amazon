@@ -106,8 +106,11 @@ LOCALE = Locale(
     delivered_events=("delivered", "package delivered"),
     # "Delivered on November 25 at 9:02 PM" (amazon.com, #62).
     delivered_time=(r"\bat\s+(?P<time>\d{1,2}:\d{2}\s*[ap]m)\b",),
-    # #62: an Amazon Now order, delivered minutes after it was placed.
-    undated_delivered=(r"delivered\s+in\s+\d+\s+mins?",),
+    # How long the delivery took: Amazon Now (#62), "Delivered in 12 mins",
+    # and same-day orders (#104), "Delivered in 2 hrs 26 mins".
+    undated_delivered=(
+        r"delivered\s+in\s+(?:\d+\s+hrs?(?:\s+\d+\s+mins?)?|\d+\s+mins?)",
+    ),
     arrival=(
         # "Arriving tomorrow", "Arriving Oct 27", "Arriving Oct 27-29",
         # "Arriving Oct 27-Nov 2". A timed "Arriving today 11:00 AM - ..." does

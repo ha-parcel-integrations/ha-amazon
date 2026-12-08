@@ -363,7 +363,8 @@ the structured state a response carries over anything meant for display.
   `raw["delivered_time"]`, read in the same zone). A delivered text
   longer than the bare status word that gives no day warns once, so the
   wording can be added, except a locale's `undated_delivered` shape
-  (amazon.com's Amazon Now `Delivered in 12 mins`, #62), which names no day
+  (amazon.com's Amazon Now `Delivered in 12 mins`, #62, and a same-day
+  order's `Delivered in 2 hrs 26 mins`, #104), which names no day
   by design: the day it is first seen stands in.
 - **An order line is split on its own "order placed" anchor** (English,
   French and German), else by looking for the first comma-separated segment

@@ -1907,10 +1907,20 @@ def test_an_overnight_promise_needs_no_countdown(caplog):
     assert caplog.text == ""
 
 
-def test_an_amazon_now_line_is_delivered_without_a_warning(caplog):
-    # #62: "Delivered in 12 mins" names no day; the day it is seen stands in.
+@pytest.mark.parametrize(
+    "text",
+    [
+        # #62: Amazon Now.
+        "Delivered in 12 mins",
+        # #104: a same-day order.
+        "Delivered in 2 hrs 26 mins",
+        "Delivered in 1 hr",
+    ],
+)
+def test_a_delivery_duration_line_is_delivered_without_a_warning(text, caplog):
+    # The line names no day; the day it is seen stands in.
     (parsed,) = parse_order_tiles(
-        orders_page(tile(DELIVERED_SHIPMENT, "Delivered in 12 mins", None)), TODAY
+        orders_page(tile(DELIVERED_SHIPMENT, text, None)), TODAY
     )
     assert parsed.delivered
     assert "gave no date we could read" not in caplog.text
