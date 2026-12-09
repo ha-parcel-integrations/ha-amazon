@@ -247,7 +247,8 @@ the structured state a response carries over anything meant for display.
   seen on amazon.fr, the German delivered wording a reporter confirmed on
   amazon.de, amazon.de's `erwartet` (#88, #96) and `erstattet`, a refunded order (#99), and amazon.es's `llega`/`llegará`, which are `in_transit` like
   `arriving` because they show before the parcel leaves the depot, and
-  `entregado`, #48; amazon.com's `now arriving`, a revised estimate that also
+  `entregado`, #48; amazon.it's `consegnato`, `rimborsato` and `reso completo`,
+  #106; amazon.com's `now arriving`, a revised estimate that also
   reads `tomorrow`, `arriving now`, seen minutes before delivery and so
   `out_for_delivery`, and `amazon now delivery`, an Amazon Now order on its
   way, #62) and a separate

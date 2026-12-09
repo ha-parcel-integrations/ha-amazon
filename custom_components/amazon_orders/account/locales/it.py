@@ -1,11 +1,16 @@
-"""Italian: amazon.it. Nothing seen on a real page yet."""
+"""Italian: amazon.it."""
 
 from ...const import ParcelStatus
 from .base import SKIP, Locale
 
 LOCALE = Locale(
-    status_plausible={
+    # "Consegnato <day> <month>", "Rimborsato" and "Reso completo" (#106).
+    status_confirmed={
         "consegnato": ParcelStatus.DELIVERED,
+        "rimborsato": SKIP,
+        "reso completo": SKIP,
+    },
+    status_plausible={
         "arriverà": ParcelStatus.IN_TRANSIT,
         "consegna prevista": ParcelStatus.IN_TRANSIT,
         "non ancora spedito": ParcelStatus.REGISTERED,
@@ -13,7 +18,12 @@ LOCALE = Locale(
         "in consegna": ParcelStatus.OUT_FOR_DELIVERY,
         "annullato": SKIP,
         "reso": SKIP,
-        "rimborsato": SKIP,
+    },
+    months_confirmed={
+        "settembre": 9,
+        "ottobre": 10,
+        "novembre": 11,
+        "dicembre": 12,
     },
     months_plausible={
         "gennaio": 1,
@@ -24,10 +34,6 @@ LOCALE = Locale(
         "giugno": 6,
         "luglio": 7,
         "agosto": 8,
-        "settembre": 9,
-        "ottobre": 10,
-        "novembre": 11,
-        "dicembre": 12,
     },
     today=("oggi",),
     tomorrow=("domani",),
