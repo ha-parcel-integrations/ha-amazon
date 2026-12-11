@@ -556,6 +556,11 @@ which exposes more (delivery window, pickup point, full history).
   The 4-digit shape rests on the carrier's API, not yet on an Amazon page.
   Without a Colis Privé hub for that postcode the call is refused and the
   parcel stays here.
+- **Named, not handed off** (#89, amazon.de): `DEUTSCHE_POST` is letter mail
+  without a tracking id. `Equick` has its own integration (`equick`), but
+  whether Amazon's tracking id is the code Equick knows has not been seen yet;
+  a wrong code would hide the parcel here and strand it at Equick, so add it
+  to the table once a real Amazon parcel confirms the id.
 - **Hand off only when `hass.services.has_service(domain, "track_parcel")`**,
   and only after `EVENT_HOMEASSISTANT_STARTED`: during startup the carrier may
   not have registered its service yet, which would read as "not installed".

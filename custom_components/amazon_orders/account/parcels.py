@@ -90,6 +90,10 @@ _CARRIER_NAMES = {
     "bpost": "bpost",
     # amazon.com (#66).
     "usps": "USPS",
+    # amazon.de (#89): letter mail without tracking, never a DHL parcel.
+    "deutsche_post": "Deutsche Post",
+    # amazon.de (#89): a cross-border forwarder from China.
+    "equick": "Equick",
 }
 
 # Status texts we have already warned about, so each unmapped one is logged

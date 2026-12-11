@@ -645,6 +645,10 @@ def test_carrier_names(caplog):
         assert normalize_parcel(raw)["carrier"] == "bpost"
     raw["carrier_code"] = "USPS"
     assert normalize_parcel(raw)["carrier"] == "USPS"
+    raw["carrier_code"] = "DEUTSCHE_POST"
+    assert normalize_parcel(raw)["carrier"] == "Deutsche Post"
+    raw["carrier_code"] = "Equick"
+    assert normalize_parcel(raw)["carrier"] == "Equick"
     assert "carrier_code=" not in caplog.text
     raw["carrier_code"] = "SOME_NEW_CARRIER"
     assert normalize_parcel(raw)["carrier"] == "Some New Carrier"
