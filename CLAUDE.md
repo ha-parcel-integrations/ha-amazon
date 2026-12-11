@@ -515,7 +515,7 @@ which exposes more (delivery window, pickup point, full history).
 - **Mapping is a fixed table** from Amazon `carrier_code` to HA domain
   (`DHL_CONNECT -> dhl`, `COLIS_PRIVE_BELU -> colis_prive`,
   `DRAGONFLY -> dragonfly`, `BPOST -> bpost`, `USPS -> usps`, #66,
-  `LA_POSTE -> laposte`, #74), looked up in lower case
+  `LA_POSTE -> laposte`, #74, `EQUICK -> equick`, #89), looked up in lower case
   because Amazon's casing of a code varies. `_CARRIER_NAMES` is keyed the
   same way and gives the carrier's own spelling (`bpost`, not the title-case
   fallback `Bpost`), so the aggregator's dedupe matches. DHL goes to `dhl`, never `dhl_nl` (no
@@ -556,11 +556,12 @@ which exposes more (delivery window, pickup point, full history).
   The 4-digit shape rests on the carrier's API, not yet on an Amazon page.
   Without a Colis Privé hub for that postcode the call is refused and the
   parcel stays here.
-- **Named, not handed off** (#89, amazon.de): `DEUTSCHE_POST` is letter mail
-  without a tracking id. `Equick` has its own integration (`equick`), but
-  whether Amazon's tracking id is the code Equick knows has not been seen yet;
-  a wrong code would hide the parcel here and strand it at Equick, so add it
-  to the table once a real Amazon parcel confirms the id.
+- **Named, not handed off:** `DEUTSCHE_POST` (#89, amazon.de) is letter mail
+  without a tracking id.
+- **`Equick -> equick`** (#89, amazon.de, maintainer decision): handed off
+  before a real Amazon parcel has shown that its tracking id is the code
+  Equick knows. If Equick keeps reading such a code as not found, that is the
+  first thing to check.
 - **Hand off only when `hass.services.has_service(domain, "track_parcel")`**,
   and only after `EVENT_HOMEASSISTANT_STARTED`: during startup the carrier may
   not have registered its service yet, which would read as "not installed".

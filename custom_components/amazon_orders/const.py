@@ -220,6 +220,8 @@ HAND_OFF_CARRIERS = {
     "la_poste": ("laposte", "La Poste", "laposte"),
     # amazon.nl and amazon.fr's plain DPD (#72, #73); not DPDDE, see below.
     "dpd": ("dpd", "DPD", "dpd"),
+    # amazon.de (#89).
+    "equick": ("equick", "Equick", "equick"),
 }
 # Handed off when the carrier can take a code, but never a Repair issue when it
 # cannot: USPS only takes codes with an API key, which most users won't set up,
