@@ -42,7 +42,7 @@ from .locales import (
     YESTERDAY_WORDS,
     classify_order_text,
 )
-from .parcels import UNTRACKABLE_EXPECTED_DELIVERED, warn_once
+from .parcels import UNTRACKABLE_STATES, warn_once
 
 _TILE_RE = re.compile(
     r'<a class="item-card__link" href="([^"]*)" aria-label="([^"]*)"', re.S
@@ -894,7 +894,7 @@ def _promised_on(
     The promise carries no year, so it is read forward from the order date:
     it can only fall after the order was placed.
     """
-    if state.get("exceptionStateIdentifier") != UNTRACKABLE_EXPECTED_DELIVERED:
+    if state.get("exceptionStateIdentifier") not in UNTRACKABLE_STATES:
         return None
     message = _promise_message(state)
     day = (

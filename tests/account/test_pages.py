@@ -1782,14 +1782,18 @@ def test_a_german_zustellung_weekday_line_gives_a_whole_day_window():
     assert parcel["planned_to"] == "2026-11-20T23:59:59+01:00"
 
 
-def _untrackable(promise: str) -> object:
+def _untrackable(
+    promise: str,
+    exception: str = "UNTRACKABLE_STILL_EXPECTED_DELIVERED",
+    short_status: str = "IN_TRANSIT",
+) -> object:
     info = parse_track_page(
         track_page(
-            tracking_id=None, carrier=None, milestone=None, short_status="IN_TRANSIT"
+            tracking_id=None, carrier=None, milestone=None, short_status=short_status
         ),
         TODAY,
     )
-    info.state["exceptionStateIdentifier"] = "UNTRACKABLE_STILL_EXPECTED_DELIVERED"
+    info.state["exceptionStateIdentifier"] = exception
     info.state["promise"] = {"promiseMessage": promise}
     return info
 
@@ -1798,6 +1802,17 @@ def test_untrackable_shipment_keeps_its_promised_day():
     info = _untrackable("Wahrscheinlich 14. Oktober zugestellt")
     record = build_record(COUNTRY, _tiles("Unterwegs"), None, info)
     assert record["promised_on"] == "2026-10-14"
+
+
+def test_untrackable_shipment_past_its_promise_keeps_its_promised_day():
+    # #108: amazon.fr, a parcel that was never scanned.
+    info = _untrackable(
+        "Était prévu le 8 octobre",
+        "UNTRACKABLE_POST_PROMISED_DELIVERY_DATE",
+        "UNTRACKABLE",
+    )
+    record = build_record(COUNTRY, _tiles("Était prévu le 8 octobre"), None, info)
+    assert record["promised_on"] == "2026-10-08"
 
 
 def test_promised_day_is_read_only_for_an_untrackable_shipment():

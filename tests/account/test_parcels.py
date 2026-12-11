@@ -870,6 +870,19 @@ async def test_untrackable_shipment_counts_as_delivered_on_its_promised_day(hass
     )
 
 
+def test_untrackable_shipment_past_its_promise_counts_as_delivered():
+    # #108: Amazon flags the promised day as passed and reads "UNTRACKABLE".
+    raw = _untrackable_record(64)
+    raw["order_status"] = "Était prévu le 8 octobre"
+    raw["page_state"] = {
+        "shortStatus": "UNTRACKABLE",
+        "exceptionStateIdentifier": "UNTRACKABLE_POST_PROMISED_DELIVERY_DATE",
+    }
+    parcel = normalize_parcel(raw)
+    assert parcel["status"] is ParcelStatus.DELIVERED
+    assert parcel["delivered_at"] is not None
+
+
 def test_untrackable_shipment_without_a_promised_day_stays_in_transit():
     raw = _untrackable_record(10)
     raw["promised_on"] = None

@@ -67,9 +67,12 @@ _SHORT_STATUS_MAP: dict[str, ParcelStatus] = {
 }
 
 # A shipment Amazon cannot follow, such as a letter sent without tracking
-# (#47): it stays in transit for good, so once its promised day is this far
-# behind it counts as delivered on that day.
-UNTRACKABLE_EXPECTED_DELIVERED = "UNTRACKABLE_STILL_EXPECTED_DELIVERED"
+# (#47), or one whose promised day has passed without a scan (#108): it never
+# leaves that state, so once its promised day is this far behind it counts as
+# delivered on that day.
+UNTRACKABLE_STATES = frozenset(
+    {"UNTRACKABLE_STILL_EXPECTED_DELIVERED", "UNTRACKABLE_POST_PROMISED_DELIVERY_DATE"}
+)
 UNTRACKABLE_GRACE = timedelta(days=3)
 
 # Keyed in lower case: Amazon's casing of a carrier code varies.
@@ -196,7 +199,7 @@ def resolve_status(raw: dict) -> ParcelStatus:
 def assumed_delivered_on(raw: dict) -> date | None:
     """Return the promised day of an untrackable shipment past its grace."""
     state = raw.get("page_state") or {}
-    if state.get("exceptionStateIdentifier") != UNTRACKABLE_EXPECTED_DELIVERED:
+    if state.get("exceptionStateIdentifier") not in UNTRACKABLE_STATES:
         return None
     try:
         promised = date.fromisoformat(str(raw.get("promised_on")))
