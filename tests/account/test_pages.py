@@ -600,6 +600,9 @@ def test_intelcom_is_aliased_to_dragonfly():
         # #41: amazon.de in English writes "by" in lower case.
         ("Delivery by Amazon", "Amazon"),
         ("Delivery by DPDDE", "DPDDE"),
+        # #110: amazon.it.
+        ("Consegna da Amazon", "Amazon"),
+        ("Consegna con Amazon", "Amazon"),
     ],
 )
 def test_dutch_carrier_headers_are_read(header, code):
