@@ -603,6 +603,7 @@ def test_intelcom_is_aliased_to_dragonfly():
         # #110: amazon.it.
         ("Consegna da Amazon", "Amazon"),
         ("Consegna con Amazon", "Amazon"),
+        ("Consegna con Poste Italiane", "POSTE_ITALIANE"),
     ],
 )
 def test_dutch_carrier_headers_are_read(header, code):

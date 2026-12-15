@@ -47,6 +47,6 @@ LOCALE = Locale(
         "domenica",
     ),
     yesterday=("ieri",),
-    # #110: the header of a parcel Amazon delivers itself.
+    # "Consegna con Amazon", "Consegna con Poste Italiane" (#110).
     delivery_by=("Consegna da", "Consegna con"),
 )

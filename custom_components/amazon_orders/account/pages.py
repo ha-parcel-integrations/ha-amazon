@@ -86,6 +86,7 @@ _CARRIER_ALIASES = {
     "DHL": "DHL_CONNECT",
     "Intelcom": "DRAGONFLY",
     "La Poste": LA_POSTE,
+    "Poste Italiane": "POSTE_ITALIANE",
     "Colis Prive": "COLIS_PRIVE_BELU",
 }
 # A plain name of more than one word would otherwise be cut at its first word.
