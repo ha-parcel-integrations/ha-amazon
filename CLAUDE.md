@@ -241,11 +241,12 @@ the structured state a response carries over anything meant for display.
   with nothing to read at all (no status text, no tracking page) warns once
   per shipment with its order date (`raw["placed_on"]`) and item count
   instead (#93): no id or title, but enough to find the order. Cancelled,
-  returned and refunded lines are skipped at parse time. The vocabulary has a
+  returned, refunded and digital (amazon.de's `Deine digitale Bestellung ist
+  bereit`, #112) lines are skipped at parse time. The vocabulary has a
   confirmed table (English, plus the Dutch seen on amazon.com.be and amazon.nl, including the
   `retourzending gestart`/`voltooid` return lines, #94, the French
   seen on amazon.fr, the German delivered wording a reporter confirmed on
-  amazon.de, amazon.de's `erwartet` (#88, #96) and `erstattet`, a refunded order (#99), and amazon.es's `llega`/`llegará`, which are `in_transit` like
+  amazon.de, amazon.de's `erwartet` (#88, #96) and `erstattet`, a refunded order (#99), its `vorbestellt`, a pre-order and so `registered` (#111), and amazon.es's `llega`/`llegará`, which are `in_transit` like
   `arriving` because they show before the parcel leaves the depot, and
   `entregado`, #48; amazon.it's `consegnato`, `rimborsato` and `reso completo`,
   #106; amazon.com's `now arriving`, a revised estimate that also

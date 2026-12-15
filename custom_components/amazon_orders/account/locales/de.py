@@ -14,6 +14,10 @@ LOCALE = Locale(
         "erwartet": ParcelStatus.IN_TRANSIT,
         # A returned and refunded order (#99).
         "erstattet": SKIP,
+        # A pre-order, not yet dispatched (#111).
+        "vorbestellt": ParcelStatus.REGISTERED,
+        # A digital order never becomes a parcel (#112).
+        "deine digitale bestellung ist bereit": SKIP,
     },
     status_plausible={
         "geliefert": ParcelStatus.DELIVERED,

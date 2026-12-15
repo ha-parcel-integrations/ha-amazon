@@ -7,7 +7,7 @@ from typing import Final
 
 from ...const import ParcelStatus
 
-# A line that must never count as incoming (cancelled, returned, refunded).
+# A line that must never count as incoming (cancelled, returned, refunded, digital).
 SKIP: Final = "skip"
 
 Kind = ParcelStatus | str

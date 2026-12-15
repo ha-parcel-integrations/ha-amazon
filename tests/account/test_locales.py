@@ -36,6 +36,8 @@ from custom_components.amazon_orders.const import ParcelStatus
         ("Erwartet 10. Dezember–11. Dezember", ParcelStatus.IN_TRANSIT),
         ("Erwartet bis Mittwoch", ParcelStatus.IN_TRANSIT),
         ("Erstattet", SKIP),
+        ("Vorbestellt", ParcelStatus.REGISTERED),
+        ("Deine digitale Bestellung ist bereit", SKIP),
         ("Retourzending gestart", SKIP),
         ("Retourzending voltooid", SKIP),
         ("Livré : 7 octobre", ParcelStatus.DELIVERED),
