@@ -516,7 +516,8 @@ which exposes more (delivery window, pickup point, full history).
 - **Mapping is a fixed table** from Amazon `carrier_code` to HA domain
   (`DHL_CONNECT -> dhl`, `COLIS_PRIVE_BELU -> colis_prive`,
   `DRAGONFLY -> dragonfly`, `BPOST -> bpost`, `USPS -> usps`, #66,
-  `LA_POSTE -> laposte`, #74, `EQUICK -> equick`, #89), looked up in lower case
+  `LA_POSTE -> laposte`, #74, `EQUICK -> equick`, #89,
+  `POSTE_ITALIANE -> poste_italiane`, #110), looked up in lower case
   because Amazon's casing of a code varies. `_CARRIER_NAMES` is keyed the
   same way and gives the carrier's own spelling (`bpost`, not the title-case
   fallback `Bpost`), so the aggregator's dedupe matches. DHL goes to `dhl`, never `dhl_nl` (no
@@ -559,6 +560,11 @@ which exposes more (delivery window, pickup point, full history).
   parcel stays here.
 - **Named, not handed off:** `DEUTSCHE_POST` (#89, amazon.de) is letter mail
   without a tracking id.
+- **`POSTE_ITALIANE -> poste_italiane`** (#110, maintainer decision): not an
+  Amazon code but our alias for amazon.it's header `Consegna con Poste
+  Italiane`, matched whole like `La Poste`. Handed off before a real parcel has
+  shown that Amazon's tracking id is the code Poste Italiane knows;
+  `poste_italiane` accepts any code, so a wrong one reads as not found there.
 - **`Equick -> equick`** (#89, amazon.de, maintainer decision): handed off
   before a real Amazon parcel has shown that its tracking id is the code
   Equick knows. If Equick keeps reading such a code as not found, that is the

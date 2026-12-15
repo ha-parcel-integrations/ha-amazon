@@ -162,6 +162,14 @@ async def test_an_equick_parcel_goes_to_equick(hass):
     assert _incoming(hass) == "0"
 
 
+async def test_a_poste_italiane_parcel_goes_to_poste_italiane(hass):
+    # #110: amazon.it names Poste Italiane in the header.
+    poste = _register(hass, "poste_italiane", "track_parcel")
+    await _setup(hass, [_record("XX000000000IT", "POSTE_ITALIANE")])
+    assert poste == [{"tracking_code": "XX000000000IT", "contents": CONTENTS}]
+    assert _incoming(hass) == "0"
+
+
 async def test_a_la_poste_parcel_goes_to_laposte(hass):
     # #74: amazon.fr names La Poste in the header, so it is no guess.
     laposte = _register(hass, "laposte", "track_parcel")
