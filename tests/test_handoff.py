@@ -552,3 +552,129 @@ async def test_the_users_own_contents_go_with_the_hand_off(hass):
     hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
     await hass.async_block_till_done()
     assert track == [{"tracking_code": DRAGONFLY_CODE, "contents": "Birthday present"}]
+
+
+# ---- A package Amazon now ships under a new tracking id ----
+NEW_CODE = "TYZZZ0000000000YQ"
+
+
+async def test_a_relabelled_package_untracks_its_old_code(hass, caplog):
+    """Same order, shipment and package, new real tracking id: the old code goes."""
+    track = _register(hass, "dragonfly", "track_parcel")
+    untrack = _register(hass, "dragonfly", "untrack_parcel")
+    entry, fetch = await _setup(hass, [_record()])
+    assert len(track) == 1
+
+    caplog.set_level(logging.INFO)
+    # The seller relabelled the package with a courier no integration covers.
+    await _refresh(hass, entry, fetch, [_record(NEW_CODE, "TOPYOU")])
+
+    assert untrack == [{"tracking_code": DRAGONFLY_CODE}]
+    assert _incoming(hass) == "1"  # the new code is shown here
+    assert "untracked" in caplog.text
+
+    # Forgotten: another poll calls nothing again.
+    await _refresh(hass, entry, fetch, [_record(NEW_CODE, "TOPYOU")])
+    assert len(untrack) == 1
+
+
+async def test_a_relabelled_package_is_handed_off_under_its_new_code(hass):
+    """When the new courier is in the table too, the new code goes there."""
+    dragonfly = _register(hass, "dragonfly", "track_parcel")
+    untrack = _register(hass, "dragonfly", "untrack_parcel")
+    dhl = _register(hass, "dhl", "track_parcel")
+    entry, fetch = await _setup(hass, [_record()])
+
+    await _refresh(hass, entry, fetch, [_record(DHL_CODE, "DHL_CONNECT")])
+
+    assert len(dragonfly) == 1
+    assert untrack == [{"tracking_code": DRAGONFLY_CODE}]
+    assert [c["tracking_code"] for c in dhl] == [DHL_CODE]
+    assert _incoming(hass) == "0"
+
+
+async def test_a_code_missing_from_the_list_is_never_untracked(hass):
+    """After a restart the order list is incomplete: absence proves nothing."""
+    _register(hass, "dragonfly", "track_parcel")
+    untrack = _register(hass, "dragonfly", "untrack_parcel")
+    entry, fetch = await _setup(hass, [_record()])
+
+    await _refresh(hass, entry, fetch, [])
+
+    assert untrack == []
+
+
+async def test_another_package_of_the_same_order_untracks_nothing(hass):
+    """Only the same order, shipment and package counts as the same parcel."""
+    _register(hass, "dragonfly", "track_parcel")
+    untrack = _register(hass, "dragonfly", "untrack_parcel")
+    entry, fetch = await _setup(hass, [_record()])
+
+    other = _record(NEW_CODE, "TOPYOU")
+    other["shipment_id"] = "SHIPother"
+    await _refresh(hass, entry, fetch, [_record(), other])
+
+    assert untrack == []
+
+
+async def test_a_new_stand_in_barcode_untracks_nothing(hass):
+    """A package without a real tracking id is no evidence of a new label."""
+    _register(hass, "dragonfly", "track_parcel")
+    untrack = _register(hass, "dragonfly", "untrack_parcel")
+    entry, fetch = await _setup(hass, [_record()])
+
+    stand_in = _record(None, None)
+    stand_in["tracking_id"] = None
+    stand_in["barcode_source"] = "shipment_key"
+    await _refresh(hass, entry, fetch, [stand_in])
+
+    assert untrack == []
+
+
+async def test_a_hand_off_stored_without_its_package_is_left_alone(hass, hass_storage):
+    """Hand-offs remembered before this change carry no package key."""
+    entry = _entry()
+    hass_storage[f"{DOMAIN}.hand_off.{entry.entry_id}"] = {
+        "version": 1,
+        "key": f"{DOMAIN}.hand_off.{entry.entry_id}",
+        "data": {
+            "handed": {
+                DRAGONFLY_CODE: {
+                    "domain": "dragonfly",
+                    "since": "2026-12-01T00:00:00+00:00",
+                }
+            }
+        },
+    }
+    _register(hass, "dragonfly", "track_parcel")
+    untrack = _register(hass, "dragonfly", "untrack_parcel")
+    entry.add_to_hass(hass)
+    fetch = AsyncMock(return_value=[_record(NEW_CODE, "TOPYOU")])
+    with patch(PARCELS, new=fetch):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    assert untrack == []
+
+
+async def test_a_carrier_without_untrack_is_warned_about(hass, caplog):
+    """No untrack_parcel service: one warning, and the code is forgotten here."""
+    _register(hass, "dragonfly", "track_parcel")
+    entry, fetch = await _setup(hass, [_record()])
+
+    await _refresh(hass, entry, fetch, [_record(NEW_CODE, "TOPYOU")])
+
+    assert "no untrack_parcel service" in caplog.text
+    assert _incoming(hass) == "1"
+
+
+async def test_a_refused_untrack_is_logged(hass, caplog):
+    """The carrier refusing the untrack is a warning, never an error."""
+    _register(hass, "dragonfly", "track_parcel")
+    _register(hass, "dragonfly", "untrack_parcel", error=ServiceValidationError("nope"))
+    entry, fetch = await _setup(hass, [_record()])
+
+    await _refresh(hass, entry, fetch, [_record(NEW_CODE, "TOPYOU")])
+
+    assert "did not untrack superseded code" in caplog.text
+    assert _incoming(hass) == "1"

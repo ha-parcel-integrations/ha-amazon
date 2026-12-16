@@ -234,3 +234,4 @@ HAND_OFF_WITHOUT_ISSUE = frozenset({"usps", "dpd"})
 # account entry shares the bpost domain but has no track_parcel service.
 HAND_OFF_COVERED_BY = {"dhl": ("dhl_nl",), "bpost": ("bpost",)}
 SERVICE_TRACK_PARCEL = "track_parcel"
+SERVICE_UNTRACK_PARCEL = "untrack_parcel"
