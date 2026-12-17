@@ -597,6 +597,42 @@ async def test_a_relabelled_package_warns_once_that_it_is_assumed(hass, caplog):
     assert NEW_CODE not in warnings[0].getMessage()
 
 
+async def test_a_relabel_with_new_ids_is_surfaced_not_acted_on(hass, caplog):
+    """If Amazon changed the package ids, nothing matches: one WARNING, no untrack."""
+    _register(hass, "dragonfly", "track_parcel")
+    untrack = _register(hass, "dragonfly", "untrack_parcel")
+    entry, fetch = await _setup(hass, [_record()])
+
+    moved = _record(NEW_CODE, "TOPYOU")
+    moved["shipment_id"] = "SHIPnew"
+    await _refresh(hass, entry, fetch, [moved])
+    await _refresh(hass, entry, fetch, [moved])
+
+    assert untrack == []
+    warnings = [
+        r
+        for r in caplog.records
+        if r.levelname == "WARNING"
+        and "under other shipment or package ids" in r.getMessage()
+    ]
+    assert len(warnings) == 1
+    assert "github.com" in warnings[0].getMessage()
+    assert DRAGONFLY_CODE not in warnings[0].getMessage()
+
+
+async def test_a_second_package_while_the_code_is_listed_warns_nothing(hass, caplog):
+    """The handed-off code still listed: a new package of the order is no hint."""
+    _register(hass, "dragonfly", "track_parcel")
+    _register(hass, "dragonfly", "untrack_parcel")
+    entry, fetch = await _setup(hass, [_record()])
+
+    other = _record(NEW_CODE, "TOPYOU")
+    other["shipment_id"] = "SHIPother"
+    await _refresh(hass, entry, fetch, [_record(), other])
+
+    assert "under other shipment or package ids" not in caplog.text
+
+
 async def test_an_invalid_untrack_call_is_logged_not_raised(hass, caplog):
     """A carrier whose untrack service rejects the call (vol.Invalid) must not fail the poll."""
     _register(hass, "dragonfly", "track_parcel")

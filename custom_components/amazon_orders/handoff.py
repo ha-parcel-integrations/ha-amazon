@@ -254,7 +254,41 @@ class HandOff:
             )
             del self._handed[code]
             changed = True
+        self._warn_unmatched_relabel(parcels, now_by_key)
         return changed
+
+    def _warn_unmatched_relabel(
+        self, parcels: list[dict], now_by_key: dict[str, dict]
+    ) -> None:
+        """Surface the case the relabel match cannot see, without acting on it.
+
+        If Amazon gave a relabelled package new shipment or package ids, no key
+        matches and nothing is untracked. Seen from here: the handed-off code
+        is gone from an order that is still listed, and that order now has a
+        real tracking id nobody handed off. That is only a hint (a second
+        package of the order looks the same), so it is logged once and nothing
+        is untracked.
+        """
+        listed = {parcel.get("barcode") for parcel in parcels}
+        new_by_order: dict[str, int] = {}
+        for key, parcel in now_by_key.items():
+            if parcel.get("barcode") not in self._handed:
+                order = key.split(":", 1)[0]
+                new_by_order[order] = new_by_order.get(order, 0) + 1
+        for code, handed in self._handed.items():
+            key = handed.get("shipment") or ""
+            if not key or code in listed or key in now_by_key:
+                continue
+            if new_by_order.get(key.split(":", 1)[0]):
+                warn_once(
+                    "hand_off_relabel_unmatched",
+                    "An order with a handed-off package now lists a new tracking"
+                    " code under other shipment or package ids, and the handed-off"
+                    " code is gone from it. If the seller relabelled the package,"
+                    " Amazon changed those ids: the old code was left at its"
+                    " integration and has to be removed by hand.",
+                )
+                return
 
     def _covered(self, domain: str) -> bool:
         """Whether an account-based integration already lists this carrier's parcels."""
