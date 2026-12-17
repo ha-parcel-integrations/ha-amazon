@@ -20,6 +20,7 @@ from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from .account.parcels import warn_once
 from .const import (
     CONF_CONTENTS,
     CONF_COUNTRY,
@@ -197,7 +198,7 @@ class HandOff:
             await self._hass.services.async_call(
                 domain, SERVICE_UNTRACK_PARCEL, data, blocking=True
             )
-        except HomeAssistantError as err:
+        except (HomeAssistantError, vol.Invalid) as err:
             _LOGGER.warning(
                 "The %s integration did not untrack superseded code %s (%s);"
                 " remove it there by hand",
@@ -238,6 +239,16 @@ class HandOff:
             current = now_by_key.get(handed.get("shipment") or "")
             if current is None or current.get("barcode") == code:
                 continue
+            # Unconfirmed: that Amazon keeps order, shipment and package ids
+            # when a seller relabels a package. Say so once, so a wrong
+            # untrack gets reported.
+            warn_once(
+                "hand_off_relabelled",
+                "Amazon now ships a handed-off package under a new tracking"
+                " code (same order, shipment and package); the old code was"
+                " untracked at its integration. That this is the same package"
+                " is assumed from those ids, not confirmed.",
+            )
             await self._untrack(
                 handed["domain"], code, (current.get("raw") or {}).get("domain")
             )

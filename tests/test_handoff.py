@@ -578,6 +578,42 @@ async def test_a_relabelled_package_untracks_its_old_code(hass, caplog):
     assert len(untrack) == 1
 
 
+async def test_a_relabelled_package_warns_once_that_it_is_assumed(hass, caplog):
+    """The ids staying the same over a relabel is unconfirmed: one WARNING, no id in it."""
+    _register(hass, "dragonfly", "track_parcel")
+    _register(hass, "dragonfly", "untrack_parcel")
+    entry, fetch = await _setup(hass, [_record()])
+
+    await _refresh(hass, entry, fetch, [_record(NEW_CODE, "TOPYOU")])
+    await _refresh(hass, entry, fetch, [_record(NEW_CODE, "TOPYOU")])
+
+    warnings = [
+        r
+        for r in caplog.records
+        if r.levelname == "WARNING" and "new tracking code" in r.getMessage()
+    ]
+    assert len(warnings) == 1
+    assert DRAGONFLY_CODE not in warnings[0].getMessage()
+    assert NEW_CODE not in warnings[0].getMessage()
+
+
+async def test_an_invalid_untrack_call_is_logged_not_raised(hass, caplog):
+    """A carrier whose untrack service rejects the call (vol.Invalid) must not fail the poll."""
+    _register(hass, "dragonfly", "track_parcel")
+    _register(
+        hass,
+        "dragonfly",
+        "untrack_parcel",
+        error=vol.Invalid("tracking_code not tracked"),
+    )
+    entry, fetch = await _setup(hass, [_record()])
+
+    await _refresh(hass, entry, fetch, [_record(NEW_CODE, "TOPYOU")])
+
+    assert "did not untrack superseded code" in caplog.text
+    assert _incoming(hass) == "1"
+
+
 async def test_a_relabelled_package_is_handed_off_under_its_new_code(hass):
     """When the new courier is in the table too, the new code goes there."""
     dragonfly = _register(hass, "dragonfly", "track_parcel")
