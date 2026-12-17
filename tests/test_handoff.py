@@ -170,6 +170,14 @@ async def test_a_poste_italiane_parcel_goes_to_poste_italiane(hass):
     assert _incoming(hass) == "0"
 
 
+async def test_a_yunexpress_parcel_goes_to_yunexpress(hass):
+    # #29: amazon.ca names YunExpress as the carrier.
+    yun = _register(hass, "yunexpress", "track_parcel")
+    await _setup(hass, [_record("YT0000000000000000", "YunExpress")])
+    assert yun == [{"tracking_code": "YT0000000000000000", "contents": CONTENTS}]
+    assert _incoming(hass) == "0"
+
+
 async def test_a_la_poste_parcel_goes_to_laposte(hass):
     # #74: amazon.fr names La Poste in the header, so it is no guess.
     laposte = _register(hass, "laposte", "track_parcel")
