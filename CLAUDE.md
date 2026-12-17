@@ -585,13 +585,26 @@ which exposes more (delivery window, pickup point, full history).
   cleans it up through its own retention. Inferring "cancelled" from a code
   leaving the order list is wrong here: after a restart the capped fan-out
   lists only part of the shipments, which would untrack and re-hand parcels.
+- **One exception: a relabelled package.** When this poll's order list still
+  shows the very package a code was handed off for (same order, shipment and
+  package id, `_shipment_key`) under a *different real* tracking id, the
+  seller has relabelled it (seen on amazon.de, 2026-12-16: a marketplace
+  parcel moved from SunYou to Topyou). The old code is then untracked at its
+  carrier (`untrack_parcel`, best effort, a refusal or a missing service is
+  one warning) and forgotten here, and the new code is handled like any
+  other. This rests on positive evidence in the list just read, never on a
+  code's absence, so the reason above does not apply: a package the capped
+  fan-out did not read is not looked at. A stand-in barcode is no evidence,
+  and hand-offs stored before the package key was remembered are left alone.
+  Whether Amazon keeps the shipment id across a relabel is not yet confirmed
+  on a real parcel; if it does not, nothing happens.
 - **`contents` goes with the hand-off** (the item titles, or the user's own
   `update_contents` value), left out when empty: the parcel is hidden here
   from then on. Every carrier in `HAND_OFF_CARRIERS` must take `contents` on
   `track_parcel`, or the call is refused and the parcel stays here. A later
   `update_contents` here is not pushed on: the carrier is the authority.
 - **Handed-off codes are remembered** per entry (code -> domain + hand-off
-  time), so the service is not called every poll and the parcel stays hidden
+  time + the package's order/shipment/package key when Amazon names it), so the service is not called every poll and the parcel stays hidden
   here. A code is forgotten only when it is missing from the order list
   **and** was handed off more than `FORGET_AFTER` (30 days) ago.
 - **Carrier in the table but not set up:** one Repair issue **per carrier

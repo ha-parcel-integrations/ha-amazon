@@ -159,6 +159,11 @@ right.
   in the carrier integration instead.
 - Once handed over, a parcel belongs to the carrier integration, which also
   follows a return and removes the parcel after its own retention period.
+- If Amazon later lists the same package under a new tracking number (the
+  seller relabelled it, sometimes with another courier), the old number is
+  removed from the carrier integration it was handed to, and the new one is
+  treated like any other parcel. Nothing is removed just because a number no
+  longer appears in your order list.
 
 ## Dynamic polling
 
