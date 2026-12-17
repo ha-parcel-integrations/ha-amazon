@@ -604,8 +604,9 @@ which exposes more (delivery window, pickup point, full history).
   `track_parcel`, or the call is refused and the parcel stays here. A later
   `update_contents` here is not pushed on: the carrier is the authority.
 - **Handed-off codes are remembered** per entry (code -> domain + hand-off
-  time + the package's order/shipment/package key when Amazon names it), so the service is not called every poll and the parcel stays hidden
-  here. A code is forgotten only when it is missing from the order list
+  time + the package's order/shipment/package key when Amazon names it), so
+  the service is not called every poll and the parcel stays hidden here. A
+  code is forgotten only when it is missing from the order list
   **and** was handed off more than `FORGET_AFTER` (30 days) ago.
 - **Carrier in the table but not set up:** one Repair issue **per carrier
   domain** (not per parcel, not per entry), linking to that carrier's page on
