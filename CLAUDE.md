@@ -302,7 +302,12 @@ the structured state a response carries over anything meant for display.
   structured route flag, so it is true once the status or any timeline event
   maps to `AT_PICKUP_POINT`, or when the order line starts with a locale's
   `collected` wording (amazon.fr's `Prélevé le <date>`, an Amazon Locker parcel
-  already collected, #58; it is `delivered` and gives its day like `Livré`); `pickup_point` stays `None` until a real name is
+  already collected, #58; it is `delivered` and gives its day like `Livré`;
+  amazon.nl's `Opgehaald op <date>`, a DHL pickup point, #116, whose timeline
+  reads "Beschikbaar voor ophalen" (`at_pickup_point`) and "Opgehaald door
+  klant" (the delivered event, so `delivered_at` is the collection); without
+  that event a `PICKED_UP` parcel had no `delivered_at` and the `days`
+  retention kept it for good); `pickup_point` stays `None` until a real name is
   seen. Both pickup sensors (`en_route_to_pickup_point`, `awaiting_pickup`) are
   exposed. A parcel waiting at an Amazon pickup point is `at_pickup_point`
   (amazon.fr, #81): short status `AVAILABLE_FOR_PICKUP` and the timeline's

@@ -243,7 +243,7 @@ The `status` field is the carrier-agnostic enum shared by the whole integration 
 | `registered` | Amazon says the order has not been dispatched yet |
 | `in_transit` | In an Amazon or carrier facility, or on the way between them |
 | `out_for_delivery` | With the courier today |
-| `delivered` | Delivered, including left in the letterbox or collected from an Amazon Locker (amazon.fr's "Prélevé le …", which also sets `pickup`). A shipment Amazon cannot track (such as a letter sent without tracking) counts as delivered on its promised day once that day is more than 3 days past |
+| `delivered` | Delivered, including left in the letterbox or collected from an Amazon Locker or a pickup point (amazon.fr's "Prélevé le …", amazon.nl's "Opgehaald op …", which also set `pickup`). A shipment Amazon cannot track (such as a letter sent without tracking) counts as delivered on its promised day once that day is more than 3 days past |
 | `unknown` | A status we have not mapped yet; it is logged once as a warning. An order line with no tracking whose wording is not recognised is `unknown` too, and is not counted as incoming |
 
 Amazon also reports other situations (a parcel waiting at a pickup point, a return, a delivery problem), but none of those have been seen on a real parcel yet, so they are not mapped. If your parcel shows `unknown`, the warning in the log names what Amazon said.

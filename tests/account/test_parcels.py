@@ -292,6 +292,8 @@ def test_only_recognised_not_yet_dispatched_text_is_registered(caplog):
         ("Livré aujourd'hui", ParcelStatus.DELIVERED),
         # #58: collected from an Amazon Locker.
         ("Prélevé le 20 novembre", ParcelStatus.DELIVERED),
+        # #116: amazon.nl, collected from a DHL pickup point.
+        ("Opgehaald op 6 november", ParcelStatus.DELIVERED),
         # #48: amazon.es.
         ("Entregado el 21 de noviembre", ParcelStatus.DELIVERED),
         ("Llegará el 27 de noviembre", ParcelStatus.IN_TRANSIT),
@@ -958,6 +960,32 @@ def test_a_parcel_delivered_to_a_pickup_point_waits_there(caplog):
     assert parcel["delivered"] is False
     assert parcel["delivered_at"] is None
     assert caplog.text == ""
+
+
+def test_a_parcel_collected_from_a_dhl_pickup_point(caplog):
+    # #116: amazon.nl, short status PICKED_UP and no order-line date.
+    raw = untracked_record()
+    raw["page_state"] = {"shortStatus": "PICKED_UP"}
+    raw["events"] = [
+        event("2026-11-05T16:58:00", "Uit voor levering"),
+        event("2026-11-05T19:22:00", "Beschikbaar voor ophalen"),
+        event("2026-11-06T15:23:00", "Opgehaald door klant."),
+    ]
+    with caplog.at_level(logging.WARNING):
+        parcel = normalize_parcel(raw)
+    assert parcel["status"] is ParcelStatus.DELIVERED
+    assert parcel["pickup"] is True
+    assert parcel["delivered_at"] == raw["events"][2]["timestamp"]
+    assert caplog.text == ""
+
+
+def test_a_collected_dutch_order_line_is_a_delivered_pickup():
+    raw = untracked_record()
+    raw["order_status"] = "Opgehaald op 6 november"  # amazon.nl, #116
+    raw["delivered_on"] = "2026-11-06"
+    parcel = normalize_parcel(raw)
+    assert parcel["status"] is ParcelStatus.DELIVERED
+    assert parcel["pickup"] is True
 
 
 def test_the_sender_is_the_seller():

@@ -7,6 +7,8 @@ LOCALE = Locale(
     status_confirmed={
         "bezorgd": ParcelStatus.DELIVERED,
         "vandaag bezorgd": ParcelStatus.DELIVERED,
+        # #116: collected from a pickup point.
+        "opgehaald": ParcelStatus.DELIVERED,
         "wordt vandaag bezorgd": ParcelStatus.OUT_FOR_DELIVERY,
         "wordt morgen bezorgd": ParcelStatus.IN_TRANSIT,
         "wordt bezorgd op woensdag": ParcelStatus.IN_TRANSIT,
@@ -62,6 +64,7 @@ LOCALE = Locale(
         "zaterdag",
         "zondag",
     ),
+    collected=("opgehaald",),
     delivery_by=("Bezorging door", "Levering door"),
     unnamed_carrier_headers=("bezorginfo",),
     events={
@@ -75,6 +78,9 @@ LOCALE = Locale(
         "klant heeft de levering van de zending opnieuw gepland met de vervoerder."
         " pakket wordt nu geleverd op de afgesproken datum": ParcelStatus.IN_TRANSIT,
         "uit voor levering": ParcelStatus.OUT_FOR_DELIVERY,
+        # #116: a DHL pickup point, then collected there.
+        "beschikbaar voor ophalen": ParcelStatus.AT_PICKUP_POINT,
+        "opgehaald door klant": ParcelStatus.DELIVERED,
         "bezorgd in brievenbus": ParcelStatus.DELIVERED,
     },
     delivered_events=("bezorgd",),
