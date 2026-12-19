@@ -758,3 +758,15 @@ async def test_a_refused_untrack_is_logged(hass, caplog):
 
     assert "did not untrack superseded code" in caplog.text
     assert _incoming(hass) == "1"
+
+
+async def test_turning_hand_off_off_clears_the_carrier_issue(hass):
+    entry, _ = await _setup(hass, [_record(DHL_CODE, "DHL_CONNECT")])
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id("dhl")) is not None
+
+    hass.config_entries.async_update_entry(entry, options={CONF_HAND_OFF: False})
+    with patch(PARCELS, new=AsyncMock(return_value=[_record(DHL_CODE, "DHL_CONNECT")])):
+        assert await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+
+    assert ir.async_get(hass).async_get_issue(DOMAIN, issue_id("dhl")) is None

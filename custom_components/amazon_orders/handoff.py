@@ -334,6 +334,8 @@ class HandOff:
         await self._load()
 
         if not self.enabled:
+            # The issue itself offers turning this off as the way out.
+            async_clear_issues(self._hass)
             if self._handed:
                 self._handed = {}
                 await self._save()

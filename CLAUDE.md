@@ -648,7 +648,8 @@ which exposes more (delivery window, pickup point, full history).
   catch `HomeAssistantError`, not just `ServiceValidationError`, and
   `vol.Invalid`: an older carrier release whose schema refuses a field raises
   that, and it would otherwise fail every poll. The Repair
-  issue is neither raised nor cleared while the option is off. The gate is
+  issue is never raised while the option is off, and turning the option off
+  clears every carrier issue: the issue itself offers that as the way out. The gate is
   `hass.state is CoreState.running`, not `hass.is_running` (true while still
   starting). The options and config-flow strings carry the option; the docs-site
   slug lives in `HAND_OFF_CARRIERS` and reaches the issue as a placeholder.
