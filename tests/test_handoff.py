@@ -245,10 +245,16 @@ async def test_dpd_without_its_service_raises_no_issue(hass):
     assert _incoming(hass) == "1"
 
 
-async def test_dpd_germany_is_not_handed_off(hass):
+async def test_dpd_germany_is_handed_off_to_dpd(hass):
     dpd = _register(hass, "dpd", "track_parcel")
     await _setup(hass, [_record("01234567890123", "DPDDE")])
-    assert dpd == []
+    assert [call["tracking_code"] for call in dpd] == ["01234567890123"]
+    assert _incoming(hass) == "0"
+
+
+async def test_dpd_germany_without_its_service_raises_no_issue(hass):
+    await _setup(hass, [_record("01234567890123", "DPDDE")])
+    assert not ir.async_get(hass).issues
     assert _incoming(hass) == "1"
 
 

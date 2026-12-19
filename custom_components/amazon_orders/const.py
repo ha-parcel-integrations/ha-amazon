@@ -218,8 +218,9 @@ HAND_OFF_CARRIERS = {
     "bpost": ("bpost", "bpost", "bpost"),
     "usps": ("usps", "USPS", "usps"),
     "la_poste": ("laposte", "La Poste", "laposte"),
-    # amazon.nl and amazon.fr's plain DPD (#72, #73); not DPDDE, see below.
+    # amazon.nl and amazon.fr's plain DPD (#72, #73), and amazon.de's DPDDE (#41).
     "dpd": ("dpd", "DPD", "dpd"),
+    "dpdde": ("dpd", "DPD", "dpd"),
     # amazon.de (#89).
     "equick": ("equick", "Equick", "equick"),
     # amazon.it (#110).
