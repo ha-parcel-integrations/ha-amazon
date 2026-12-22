@@ -217,6 +217,23 @@ async def test_a_belgian_colis_prive_id_names_belgium_on_amazon_com_be(hass):
     ]
 
 
+async def test_a_b_marked_belgian_colis_prive_id_drops_the_b(hass):
+    # #118: amazon.com.be writes "B" before the postcode; sent whole, the
+    # postcode reached Colis Privé twice and the parcel read as not found.
+    colis = _register(hass, "colis_prive", "track_parcel")
+    record = _record("510058000001B4000", "COLIS_PRIVE_BELU")
+    record["domain"] = "amazon.nl"
+    await _setup(hass, [record])
+    assert colis == [
+        {
+            "tracking_code": "510058000001",
+            "postal_code": "4000",
+            "country": "be",
+            "contents": CONTENTS,
+        }
+    ]
+
+
 async def test_a_four_digit_postcode_off_amazon_com_be_names_no_country(hass):
     colis = _register(hass, "colis_prive", "track_parcel")
     record = _record("5100580000011000", "COLIS_PRIVE_BELU")

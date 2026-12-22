@@ -558,11 +558,14 @@ which exposes more (delivery window, pickup point, full history).
   through the existing row. Its id is the 12-digit parcel number followed by
   the delivery postcode, while `colis_prive` appends a hub's postcode itself
   (so the id as-is came back "not found"); a 16- or 17-digit id is handed off
-  as `tracking_code` (12 digits) + `postal_code` (4 or 5 digits). A 5-digit
+  as `tracking_code` (12 digits) + `postal_code` (4 or 5 digits).
+  amazon.com.be writes a Belgian id as `<12 digits>B<4-digit postcode>`
+  (#118, real parcel): the `B` is dropped and names `country: be` on any
+  storefront; sent whole, the postcode reached Colis Privé twice. A 5-digit
   postcode adds `country: fr`; a 4-digit one is Belgian or Luxembourgish and
   adds `country: be` only on amazon.com.be (the parcel's `raw["domain"]`),
   else no country, so a single hub still takes it and several refuse it.
-  The 4-digit shape rests on the carrier's API, not yet on an Amazon page.
+  The bare 4-digit shape rests on the carrier's API, not yet on an Amazon page.
   Without a Colis Privé hub for that postcode the call is refused and the
   parcel stays here.
 - **Named, not handed off:** `DEUTSCHE_POST` (#89, amazon.de) is letter mail

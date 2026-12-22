@@ -47,20 +47,24 @@ FORGET_AFTER = timedelta(days=30)
 
 # A Colis Privé id is the 12-digit parcel number followed by the delivery
 # postcode (5 digits in France, 4 in Belgium and Luxembourg); colis_prive
-# appends a hub's postcode itself.
-_COLIS_PRIVE_ID_RE = re.compile(r"(\d{12})(\d{4,5})")
+# appends a hub's postcode itself. amazon.com.be puts a "B" before a Belgian
+# postcode (#118).
+_COLIS_PRIVE_ID_RE = re.compile(r"(\d{12})(?:B(\d{4})|(\d{4,5}))")
 
 
 def _track_data(domain: str, code: str, storefront: str | None) -> dict[str, str]:
     """Return the carrier's ``track_parcel`` fields for this code.
 
-    A 4-digit postcode is Belgian or Luxembourgish and only amazon.com.be names
-    which; elsewhere the country is left out and the carrier picks its hub by
+    A "B" before the postcode names Belgium. Otherwise a 4-digit postcode is
+    Belgian or Luxembourgish and only amazon.com.be names which; elsewhere the country is left out and the carrier picks its hub by
     postcode alone, or refuses when that is ambiguous.
     """
     if domain == "colis_prive" and (match := _COLIS_PRIVE_ID_RE.fullmatch(code)):
-        data = {CONF_TRACKING_CODE: match.group(1), CONF_POSTAL_CODE: match.group(2)}
-        if len(match.group(2)) == 5:
+        number, belgian, postcode = match.groups()
+        data = {CONF_TRACKING_CODE: number, CONF_POSTAL_CODE: belgian or postcode}
+        if belgian:
+            data[CONF_COUNTRY] = "be"
+        elif len(postcode) == 5:
             data[CONF_COUNTRY] = "fr"
         elif storefront == "amazon.com.be":
             data[CONF_COUNTRY] = "be"
