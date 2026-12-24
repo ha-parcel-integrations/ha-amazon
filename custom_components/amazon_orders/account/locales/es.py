@@ -21,6 +21,7 @@ LOCALE = Locale(
     },
     months_confirmed={
         "noviembre": 11,
+        "diciembre": 12,
     },
     months_plausible={
         "enero": 1,
@@ -33,7 +34,6 @@ LOCALE = Locale(
         "agosto": 8,
         "septiembre": 9,
         "octubre": 10,
-        "diciembre": 12,
     },
     today=("hoy",),
     upcoming_weekdays=(
@@ -48,6 +48,8 @@ LOCALE = Locale(
     yesterday=("ayer",),
     tomorrow=("mañana",),
     # "Entrega de Amazon" (#119): Amazon's own fleet, as "Enviado con Amazon".
+    # "Pedido realizado 18 de diciembre de 2026" (#119): no "el".
+    order_placed=("Pedido realizado",),
     delivery_by=("Enviado con", "Entrega de"),
     arrival=(
         r"llega\s+(?P<rel>hoy|mañana)",

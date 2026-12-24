@@ -383,7 +383,8 @@ the structured state a response carries over anything meant for display.
   order's `Delivered in 2 hrs 26 mins`, #104), which names no day
   by design: the day it is first seen stands in.
 - **An order line is split on its own "order placed" anchor** (English,
-  French and German), else by looking for the first comma-separated segment
+  French, German, and amazon.es's `Pedido realizado 18 de diciembre de 2026`,
+  #119, whose "de" the placed-date pattern allows), else by looking for the first comma-separated segment
   that opens with a known status wording. amazon.de's
   "Bestellung aufgegeben [am] 2. November 2026, Zustellung: Dienstag" (#27)
   needed the German anchor *and* a plain `zustellung` prefix: without both the

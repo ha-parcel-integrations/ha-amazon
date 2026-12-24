@@ -48,9 +48,9 @@ _TILE_RE = re.compile(
     r'<a class="item-card__link" href="([^"]*)" aria-label="([^"]*)"', re.S
 )
 _PLACED_ANCHOR = ORDER_PLACED
-# "2 October 2026", "2. November 2026", and the month-first shape amazon.com
-# writes, "November 8, 2026".
-_PLACED_DATE = r"\d{1,2}\.? [^\W\d_]+ \d{4}|[^\W\d_]+\.? \d{1,2}, \d{4}"
+# "2 October 2026", "2. November 2026", "18 de diciembre de 2026", and the
+# month-first shape amazon.com writes, "November 8, 2026".
+_PLACED_DATE = r"\d{1,2}\.? (?:de )?[^\W\d_]+ (?:de )?\d{4}|[^\W\d_]+\.? \d{1,2}, \d{4}"
 _PLACED_RE = re.compile(
     _PLACED_ANCHOR + r" (" + _PLACED_DATE + r")(?:, (?P<tail>.*))?$", re.S
 )

@@ -973,6 +973,27 @@ def test_french_delivered_and_cancelled_lines(caplog):
     assert caplog.text == ""
 
 
+def test_spanish_line_is_split_on_its_placed_date(caplog):
+    # #119: amazon.es writes "de" around the month and no "el" after the anchor.
+    (parsed,) = parse_order_tiles(
+        orders_page(
+            tile(
+                ACTIVE_SHIPMENT,
+                "Llega mañana",
+                None,
+                placed_anchor="Pedido realizado",
+                placed="18 de diciembre de 2026",
+                title=FR_TITLE,
+            )
+        ),
+        date(2026, 12, 24),
+    )
+    assert parsed.title == FR_TITLE
+    assert parsed.placed_on == date(2026, 12, 18)
+    assert parsed.status_text == "Llega mañana"
+    assert caplog.text == ""
+
+
 def test_english_placed_anchor_still_splits_the_title():
     (parsed,) = parse_order_tiles(
         orders_page(tile(ACTIVE_SHIPMENT, "Arriving today", None, title=FR_TITLE)),
