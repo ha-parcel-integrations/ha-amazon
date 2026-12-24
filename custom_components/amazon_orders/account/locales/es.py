@@ -47,7 +47,8 @@ LOCALE = Locale(
     ),
     yesterday=("ayer",),
     tomorrow=("mañana",),
-    delivery_by=("Enviado con",),
+    # "Entrega de Amazon" (#119): Amazon's own fleet, as "Enviado con Amazon".
+    delivery_by=("Enviado con", "Entrega de"),
     arrival=(
         r"llega\s+(?P<rel>hoy|mañana)",
         # "Llegará el 27 de noviembre", a weekday ahead of the day allowed.

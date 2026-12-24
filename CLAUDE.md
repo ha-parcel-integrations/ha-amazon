@@ -587,7 +587,7 @@ which exposes more (delivery window, pickup point, full history).
   and only after `EVENT_HOMEASSISTANT_STARTED`: during startup the carrier may
   not have registered its service yet, which would read as "not installed".
 - **Never handed off:** `carrier: "Amazon"` (Amazon Logistics; amazon.es's
-  header `Enviado con Amazon` reads as it, #48, as do amazon.com's
+  headers `Enviado con Amazon` (#48) and `Entrega de Amazon` (#119) read as it, as do amazon.com's
   `Delivery facilitated by Amazon` and `Shipped with Amazon`, #62) and any parcel
   without a real tracking id (`raw["barcode_source"]` stand-in).
 - **The shop always falls back to showing the parcel itself.** A parcel only
