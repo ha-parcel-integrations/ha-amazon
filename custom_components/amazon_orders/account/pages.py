@@ -15,7 +15,7 @@ import json
 import re
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta, tzinfo
-from typing import Any
+from typing import Any, Final
 from urllib.parse import parse_qs, urlparse
 
 from ..const import ORDERS_PATHS, ParcelStatus
@@ -1120,6 +1120,15 @@ def parse_seller(page: str, shipment_id: str) -> str | None:
     if not names or (not own and len(names) > 1):
         return None
     return ", ".join(names)
+
+
+# Sellers that only sell downloads: their orders never become a parcel (#120).
+_DIGITAL_SELLERS: Final = frozenset({"audible"})
+
+
+def is_digital_seller(seller: str | None) -> bool:
+    """Whether the shipment's seller sells nothing that is ever shipped."""
+    return seller is not None and seller.casefold() in _DIGITAL_SELLERS
 
 
 def parse_ship_to(page: str) -> dict[str, str | None]:

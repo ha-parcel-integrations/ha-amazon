@@ -242,7 +242,12 @@ the structured state a response carries over anything meant for display.
   per shipment with its order date (`raw["placed_on"]`) and item count
   instead (#93): no id or title, but enough to find the order. Cancelled,
   returned, refunded and digital (amazon.de's `Deine digitale Bestellung ist
-  bereit`, #112) lines are skipped at parse time. The vocabulary has a
+  bereit`, #112) lines are skipped at parse time. A shipment whose seller is
+  digital-only (`_DIGITAL_SELLERS` in `account/pages.py`: `Audible`, #120,
+  an amazon.de audiobook pre-order that reads `vorbestellt` and so looked
+  like a parcel) is dropped once its order page is read and never loaded
+  again in that run (`client._digital`); a restored record with that seller
+  is dropped too. Only sellers a real order has shown. The vocabulary has a
   confirmed table (English, plus the Dutch seen on amazon.com.be and amazon.nl, including the
   `retourzending gestart`/`voltooid` return lines, #94, the French
   seen on amazon.fr, the German delivered wording a reporter confirmed on

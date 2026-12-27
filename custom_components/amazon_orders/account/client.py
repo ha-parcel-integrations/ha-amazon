@@ -49,6 +49,7 @@ from .pages import (
     business_history_failed,
     describe_page,
     is_csd_encrypted,
+    is_digital_seller,
     is_track_page_path,
     link_shipment,
     live_token_rejected,
@@ -145,6 +146,8 @@ class AmazonClient:
         # refusing (or no longer serves) waits its turn instead of failing
         # every poll.
         self._deferred: dict[_ShipmentKey, datetime] = {}
+        # Shipments sold by a digital-only seller: never a parcel, never read again.
+        self._digital: set[_ShipmentKey] = set()
         # Whether the last poll had read every shipment it lists at least once.
         self._listing_complete = True
         # Business: a delivered card drops its shipment and tracking link, so
@@ -849,6 +852,7 @@ class AmazonClient:
         self._last = {k: v for k, v in self._last.items() if k in groups}
         self._undated = {k: v for k, v in self._undated.items() if k in groups}
         self._deferred = {k: v for k, v in self._deferred.items() if k in groups}
+        self._digital &= set(groups)
         unlisted: dict[_ShipmentKey, dict[str, Any]] = {}
         if groups:  # An empty list may be a bad page, not an empty account.
             unlisted = self._unlisted_finals(groups, today)
@@ -869,6 +873,8 @@ class AmazonClient:
         backfill_keys: set[_ShipmentKey] = set()
         for key, group in groups.items():
             lead = group[0]
+            if key in self._digital:
+                continue
             if key in self._final and key not in self._photo_rereads:
                 continue
             if (
@@ -930,6 +936,12 @@ class AmazonClient:
             failed_in_a_row = 0
             self._deferred.pop(key, None)
             self._photo_rereads.discard(key)
+            if is_digital_seller(record.get("seller")):
+                self._digital.add(key)
+                self._last.pop(key, None)
+                self._final.pop(key, None)
+                self._photo_finals.discard(key)
+                continue
             read = self._last[key] = _Read(
                 record, datetime.now(timezone.utc), resolve_status(record)
             )
@@ -949,11 +961,15 @@ class AmazonClient:
         )
         records: list[dict[str, Any]] = []
         for key in groups:
+            if key in self._digital:
+                continue
             if key in self._final:
                 records.append(self._final[key])
             elif key in self._last:
                 records.append(self._last[key].record)
         records.extend(unlisted.values())
+        # A record restored from before the seller was known to be digital.
+        records = [r for r in records if not is_digital_seller(r.get("seller"))]
         records = self._merge_shared_tracking(records)
         listed = {record_shipment(record) for record in records}
         self._photo_urls = {

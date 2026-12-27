@@ -1413,6 +1413,48 @@ async def test_the_seller_stays_when_the_order_page_is_skipped():
     assert first["seller"] == second["seller"] == "Shop"
 
 
+def _audible_pop(session) -> None:
+    session.add(
+        "GET",
+        "pop?ref=ppx_test&orderId=000-0000001-0000001&lineItemId=lineitem0001"
+        "&shipmentId=SHIPactive1",
+        FakeResponse(
+            200,
+            pop_page(None)
+            + '<div data-oui-component="orderedMerchant"><span>Verkauft von:'
+            " Audible</span></div>",
+        ),
+    )
+
+
+async def test_an_audible_order_is_never_a_parcel_and_never_read_again():
+    """An Audible pre-order has a seller but nothing is ever shipped (#120)."""
+    session = _session(_active_tile("SHIPactive1"))
+    _audible_pop(session)
+    client = _client(session)
+
+    assert await client.async_get_parcels() == []
+    session.calls.clear()
+    assert await client.async_get_parcels() == []
+    assert not any("SHIPactive1" in url for url in _gets(session))
+
+
+async def test_a_restored_audible_record_is_left_out():
+    session = _session(_active_tile("SHIPactive1"))
+    _shipment(session, "SHIPactive1", milestone="IN_PROGRESS")
+    before = _client(session)
+    await before.async_get_parcels()
+    stored = before.moving_shipments
+    stored[0][3]["seller"] = "Audible"
+
+    after = _client(session)
+    after.restore_moving_shipments(stored)
+    session.calls.clear()
+
+    assert await after.async_get_parcels(starting=True) == []
+    assert not any("SHIPactive1" in url for url in _gets(session))
+
+
 async def test_a_page_amazon_no_longer_serves_never_fails_the_poll():
     """An archived order answering 404 must not stop every later poll."""
     session = _session(
