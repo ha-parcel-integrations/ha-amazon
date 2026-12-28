@@ -947,6 +947,25 @@ async def test_finished_shipments_survive_a_restart_without_a_reread():
     assert not any("SHIPdone001" in url for _, url, _ in session.calls)
 
 
+async def test_a_restored_shipment_gets_the_courier_from_its_stored_header():
+    session = _session(_delivered_tile("SHIPdone001"))
+    _shipment(session, "SHIPdone001", events=DELIVERED_EVENTS)
+    before = _client(session)
+    await before.async_get_parcels()
+    [stored] = before.final_shipments
+    # As stored by a version that could not read this header yet (#110).
+    stored[3] = {
+        **stored[3],
+        "carrier_code": None,
+        "carrier_header": "Consegna con Poste Italiane",
+    }
+
+    after = _client(session)
+    after.restore_final_shipments([stored])
+
+    assert after.final_shipments[0][3]["carrier_code"] == "POSTE_ITALIANE"
+
+
 async def test_shipments_on_their_way_wait_for_the_catch_up_after_a_restart():
     session = _session(_active_tile("SHIPactive1"), _active_tile("SHIPnew0001"))
     _shipment(session, "SHIPactive1", milestone="IN_PROGRESS", tracking_id="TBA1")
