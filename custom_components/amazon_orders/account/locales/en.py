@@ -18,6 +18,8 @@ LOCALE = Locale(
         "cancelled": SKIP,
         "return complete": SKIP,
         "refund": SKIP,
+        # amazon.com (#124): bought in the store, so nothing is shipped.
+        "purchased at whole foods market": SKIP,
     },
     status_plausible={
         "out for delivery": ParcelStatus.OUT_FOR_DELIVERY,

@@ -60,6 +60,7 @@ from custom_components.amazon_orders.const import ParcelStatus
         ("Arriving now", ParcelStatus.OUT_FOR_DELIVERY),
         ("Arriving overnight 1 AM – 6 AM", ParcelStatus.IN_TRANSIT),
         ("Amazon Now Delivery", ParcelStatus.IN_TRANSIT),
+        ("Purchased at Whole Foods Market", SKIP),
         ("Delivered in 12 mins", ParcelStatus.DELIVERED),
         ("Delivered in 2 hrs 26 mins", ParcelStatus.DELIVERED),
     ],

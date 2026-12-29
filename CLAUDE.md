@@ -241,8 +241,9 @@ the structured state a response carries over anything meant for display.
   with nothing to read at all (no status text, no tracking page) warns once
   per shipment with its order date (`raw["placed_on"]`) and item count
   instead (#93): no id or title, but enough to find the order. Cancelled,
-  returned, refunded and digital (amazon.de's `Deine digitale Bestellung ist
-  bereit`, #112) lines are skipped at parse time. A shipment whose seller is
+  returned, refunded, digital (amazon.de's `Deine digitale Bestellung ist
+  bereit`, #112) and in-store (amazon.com's `Purchased at Whole Foods Market`,
+  #124) lines are skipped at parse time. A shipment whose seller is
   digital-only (`_DIGITAL_SELLERS` in `account/pages.py`: `Audible`, #120,
   an amazon.de audiobook pre-order that reads `vorbestellt` and so looked
   like a parcel) is dropped once its order page is read and never loaded
