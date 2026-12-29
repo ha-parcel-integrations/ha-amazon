@@ -140,7 +140,7 @@ def _next_anchor(now: datetime) -> datetime:
 
 
 # A parcel planned for today makes the account hot whatever the hour; see
-# the due-today tier in CLAUDE.md for why Amazon diverges from the suite.
+# the due-today tier in AGENTS.md for why Amazon diverges from the suite.
 _DUE_TODAY_STATUSES = frozenset(
     {ParcelStatus.IN_TRANSIT, ParcelStatus.OUT_FOR_DELIVERY}
 )
@@ -235,7 +235,7 @@ class AmazonCoordinator(DataUpdateCoordinator[list[dict]]):
             # base class, which every helper below relies on.
             config_entry=entry,
             name=DOMAIN,
-            # Recomputed at the end of every refresh (CLAUDE.md, Dynamic
+            # Recomputed at the end of every refresh (AGENTS.md, Dynamic
             # polling) — start with the hot cadence so the very first poll,
             # right after setup, happens promptly regardless of what it finds.
             update_interval=timedelta(minutes=HOT_INTERVAL_MINUTES),
