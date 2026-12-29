@@ -254,7 +254,7 @@ the structured state a response carries over anything meant for display.
   amazon.de, amazon.de's `erwartet` (#88, #96) and `erstattet`, a refunded order (#99), its `vorbestellt`, a pre-order and so `registered` (#111), and amazon.es's `llega`/`llegará`, which are `in_transit` like
   `arriving` because they show before the parcel leaves the depot, and
   `entregado`, #48; amazon.it's `consegnato`, `rimborsato` and `reso completo`,
-  #106; amazon.com's `now arriving`, a revised estimate that also
+  #106, and its `reso avviato`, a started return; amazon.com's `now arriving`, a revised estimate that also
   reads `tomorrow`, `arriving now`, seen minutes before delivery and so
   `out_for_delivery`, and `amazon now delivery`, an Amazon Now order on its
   way, #62) and a separate
@@ -287,7 +287,9 @@ the structured state a response carries over anything meant for display.
   seller, never a guess among several. A tracking page has no seller, so a
   read that skips the order page keeps the last seller, a restored one
   included. A cached delivered
-  shipment stored without the `seller` key predates this and is read once more. Redacted in
+  shipment stored without the `seller` key predates this and is read once more. One stored
+  without a `carrier_code` is not: the code is filled from its stored
+  `carrier_header` on restore (#110), without a request. Redacted in
   diagnostics: a marketplace seller can be a private person.
 - **`None` on purpose:** `weight`, `dimensions` (`pickup_point` too,
   until a real name is seen).
