@@ -10,8 +10,8 @@ Parcels come from your Amazon account, so there is nothing to register
 by hand: whatever the account knows about shows up automatically.
 
 All examples assume a single Amazon account. Adjust entity IDs to match
-yours; with more than one account configured, every entity ID carries the
-account name.
+yours; with two accounts on the same Amazon site, the entity IDs of the
+second one end in `_2` unless you rename them.
 
 ## Events used in the examples
 

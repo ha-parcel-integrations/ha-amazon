@@ -215,15 +215,17 @@ Standard HA removal applies: **Settings → Devices & Services → Amazon → �
 
 | Entity | Description |
 |---|---|
-| `sensor.amazon_orders_incoming_parcels` | Number of active shipments, full list under the `parcels` attribute |
-| `sensor.amazon_orders_parcel_<code>` | One per shipment, named after its tracking id; state is the canonical status, attributes carry the full normalised parcel |
-| `sensor.amazon_orders_next_delivery` | Earliest expected delivery moment across all active parcels |
-| `sensor.amazon_orders_en_route_to_pickup_point` | Incoming parcels on their way to a pickup point that have not arrived yet |
-| `sensor.amazon_orders_awaiting_pickup` | Incoming parcels that are ready to collect at a pickup point |
-| `sensor.amazon_orders_delivered_parcels` | Recently delivered parcels (see the retention option) |
-| `calendar.amazon_orders_deliveries` | Read-only calendar of expected deliveries, no extra API calls |
-| `image.amazon_orders_delivery_photo_<code>` | One per delivered parcel with a photo in the delivered list (see [Delivery photo](#delivery-photo)) |
-| `sensor.amazon_orders_last_successful_update` | Diagnostic: when Amazon was last polled successfully |
+| `sensor.amazon_<storefront>_incoming_parcels` | Number of active shipments, full list under the `parcels` attribute |
+| `sensor.amazon_<storefront>_parcel_<code>` | One per shipment, named after its tracking id; state is the canonical status, attributes carry the full normalised parcel |
+| `sensor.amazon_<storefront>_next_delivery` | Earliest expected delivery moment across all active parcels |
+| `sensor.amazon_<storefront>_en_route_to_pickup_point` | Incoming parcels on their way to a pickup point that have not arrived yet |
+| `sensor.amazon_<storefront>_awaiting_pickup` | Incoming parcels that are ready to collect at a pickup point |
+| `sensor.amazon_<storefront>_delivered_parcels` | Recently delivered parcels (see the retention option) |
+| `calendar.amazon_<storefront>_deliveries` | Read-only calendar of expected deliveries, no extra API calls |
+| `image.amazon_<storefront>_delivery_photo_<code>` | One per delivered parcel with a photo in the delivered list (see [Delivery photo](#delivery-photo)) |
+| `sensor.amazon_<storefront>_last_successful_update` | Diagnostic: when Amazon was last polled successfully |
+
+`<storefront>` is the Amazon site of the entry, for example `amazon_nl`: `sensor.amazon_amazon_nl_incoming_parcels`. With several accounts, rename the devices to tell them apart. Entities created before 1.10.1 keep their old entity IDs.
 
 A delivered parcel moves from its per-parcel sensor to the delivered sensor automatically.
 
