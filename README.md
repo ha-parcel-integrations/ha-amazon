@@ -381,7 +381,7 @@ logger:
 - **"An Amazon order placed … shows no status and no tracking page"** — that order is left out of the incoming parcels. Look it up in your Amazon account by its order date; if it is a parcel on its way, open an issue saying what Amazon shows for it.
 - **An order shows up as a parcel named after a shipment code** — that order line has no tracking page yet, so it is keyed on Amazon's shipment code until a tracking id appears.
 - **Nothing is imported** — only orders from the last few months show on Amazon's orders page, and only recent shipments are followed. Check the log for a warning that no order lines were recognised: it also appears when you simply have no recent orders, but otherwise Amazon may have changed the page.
-- **A Business parcel is missing** — only the first page of the Business order list is read (the newest orders of the last three months, ordered by you). If Amazon shows more cards than could be read, or a card names no order, the log says so once.
+- **A Business parcel is missing** — only the first five pages of the Business order list are read (the newest orders of the last three months, whoever placed or paid for them), and the log says so once when the list is longer. If Amazon shows more cards than could be read, or a card names no order, the log says so once.
 - **A delivered parcel has the wrong delivery day** — when Amazon's wording for the delivery day is not recognised, the day the parcel was first seen as delivered is used, and the log names the wording once so it can be added.
 
 ## Related integrations
