@@ -19,13 +19,13 @@ ATTRIBUTION = "Data provided by Amazon"
 def build_device_info(entry: ConfigEntry) -> DeviceInfo:
     """Return the DeviceInfo shared by every entity of this account.
 
-    The storefront is part of the name, so two configured countries do not
-    produce two indistinguishable devices. Entities inherit it via
-    ``has_entity_name``, yielding names like "Amazon (amazon.nl) Incoming parcels".
+    The storefront is part of the name, so two countries stay apart.
+    The account is left out of the name: every Home Assistant user can read
+    it in friendly names and entity ids, not just admins.
     """
     return DeviceInfo(
         identifiers={(DOMAIN, entry.entry_id)},
-        name=f"Amazon ({entry.title})",
+        name=f"Amazon ({entry.data[CONF_COUNTRY]})",
         manufacturer="Amazon",
         entry_type=DeviceEntryType.SERVICE,
         configuration_url=f"https://www.{entry.data[CONF_COUNTRY]}{ORDERS_PATHS[0]}",
