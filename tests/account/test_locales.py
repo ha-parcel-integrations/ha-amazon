@@ -55,6 +55,7 @@ from custom_components.amazon_orders.const import ParcelStatus
         ("Consegnato 3 novembre", ParcelStatus.DELIVERED),
         ("Rimborsato", SKIP),
         ("Reso completo", SKIP),
+        ("Reso avviato", SKIP),
         ("Now arriving today 2 PM - 4 PM", ParcelStatus.IN_TRANSIT),
         ("Arriving now", ParcelStatus.OUT_FOR_DELIVERY),
         ("Arriving overnight 1 AM – 6 AM", ParcelStatus.IN_TRANSIT),

@@ -9,6 +9,7 @@ LOCALE = Locale(
         "consegnato": ParcelStatus.DELIVERED,
         "rimborsato": SKIP,
         "reso completo": SKIP,
+        "reso avviato": SKIP,
     },
     status_plausible={
         "arriverà": ParcelStatus.IN_TRANSIT,
@@ -49,4 +50,6 @@ LOCALE = Locale(
     yesterday=("ieri",),
     # "Consegna con Amazon", "Consegna con Poste Italiane" (#110).
     delivery_by=("Consegna da", "Consegna con"),
+    # The card header when Amazon names no courier.
+    unnamed_carrier_headers=("informazioni di consegna",),
 )

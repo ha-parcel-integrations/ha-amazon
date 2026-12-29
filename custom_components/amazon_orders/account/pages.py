@@ -1161,6 +1161,17 @@ def parse_ship_to(page: str) -> dict[str, str | None]:
     }
 
 
+def _carrier_code(match: re.Match[str] | None) -> str | None:
+    if not match:
+        return None
+    return _ALIASES_FOLDED.get(match.group(1).lower(), match.group(1))
+
+
+def header_carrier_code(header: str) -> str | None:
+    """Return the courier a delivery-card header names, or ``None``."""
+    return _carrier_code(_HEADER_CARRIER_RE.search(header))
+
+
 def parse_track_page(
     page: str,
     today: date,
@@ -1177,10 +1188,10 @@ def parse_track_page(
     state = _drop_private(full_state)
     header = _CARRIER_HEADER_RE.search(page)
     carrier_header = header.group(1) if header and header.group(1) else None
-    carrier = (
-        _HEADER_CARRIER_RE.search(carrier_header)
+    carrier_code = (
+        header_carrier_code(carrier_header)
         if carrier_header
-        else _CARRIER_RE.search(page)
+        else _carrier_code(_CARRIER_RE.search(page))
     )
     tracking_match = _TRACKING_ID_RE.search(page)
     tracking_id = state.get("trackingId") or (
@@ -1189,9 +1200,7 @@ def parse_track_page(
     page_zone = state_timezone(state)
     return TrackInfo(
         tracking_id=str(tracking_id) if tracking_id else None,
-        carrier_code=_ALIASES_FOLDED.get(carrier.group(1).lower(), carrier.group(1))
-        if carrier
-        else None,
+        carrier_code=carrier_code,
         timezone=page_zone,
         carrier_header=carrier_header,
         zone=zone,

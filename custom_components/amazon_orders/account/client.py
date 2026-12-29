@@ -48,6 +48,7 @@ from .pages import (
     business_cards_found,
     business_history_failed,
     describe_page,
+    header_carrier_code,
     is_csd_encrypted,
     is_digital_seller,
     is_track_page_path,
@@ -528,7 +529,13 @@ class AmazonClient:
             # stays, or it would be read again on every start.
             if "seller" not in item[3]:
                 continue
-            final[key] = item[3]
+            record = item[3]
+            # Stored before its courier wording was read (#110): the header
+            # is all it takes, no new read.
+            header = record.get("carrier_header")
+            if header and not record.get("carrier_code"):
+                record = {**record, "carrier_code": header_carrier_code(header)}
+            final[key] = record
             if item[4] is True:
                 photos.add(key)
         self._final = final
