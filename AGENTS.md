@@ -588,6 +588,10 @@ which exposes more (delivery window, pickup point, full history).
   it is no guess and needs no alias. Handed off before a real Amazon parcel has
   shown that its tracking id is the code YunExpress knows; `yunexpress` accepts
   any code, so a wrong one reads as not found there.
+- **Airmee is named, never handed off** (#126, amazon.se): `airmee` looks a
+  parcel up by the token in its tracking link, while Amazon gives Airmee's
+  shipment id. Its `track_parcel` accepts any code, so a hand-off would hide
+  the parcel here and leave it not found there.
 - **`Equick -> equick`** (#89, amazon.de, maintainer decision): handed off
   before a real Amazon parcel has shown that its tracking id is the code
   Equick knows. If Equick keeps reading such a code as not found, that is the

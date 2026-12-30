@@ -170,6 +170,14 @@ async def test_a_poste_italiane_parcel_goes_to_poste_italiane(hass):
     assert _incoming(hass) == "0"
 
 
+async def test_an_airmee_parcel_stays_listed_here(hass):
+    # #126: airmee takes a tracking-link token, not the id Amazon gives.
+    airmee = _register(hass, "airmee", "track_parcel")
+    await _setup(hass, [_record("XX000000000", "Airmee")])
+    assert airmee == []
+    assert _incoming(hass) == "1"
+
+
 async def test_a_yunexpress_parcel_goes_to_yunexpress(hass):
     # #29: amazon.ca names YunExpress as the carrier.
     yun = _register(hass, "yunexpress", "track_parcel")

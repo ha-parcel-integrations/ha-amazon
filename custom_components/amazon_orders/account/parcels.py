@@ -100,6 +100,8 @@ _CARRIER_NAMES = {
     "yunexpress": "YunExpress",
     # amazon.nl (#117): a cross-border forwarder from China.
     "chukou1": "Chukou1",
+    # amazon.se (#126): named only, its integration cannot look up this id.
+    "airmee": "Airmee",
 }
 
 # Status texts we have already warned about, so each unmapped one is logged
