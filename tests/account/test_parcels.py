@@ -1005,6 +1005,31 @@ def test_a_collected_italian_order_line_is_a_delivered_pickup():
     assert parcel["delivered_at"].startswith("2026-09-25")
 
 
+def test_the_italian_timeline_is_read(caplog):
+    raw = untracked_record()
+    raw["events"] = [
+        event("2026-11-04T20:00:00", "Il pacco ha lasciato la struttura del mittente"),
+        event(
+            "2026-11-05T06:49:00",
+            "Il pacco è arrivato presso la stazione di consegna finale",
+        ),
+        event("2026-11-05T10:41:00", "In consegna"),
+        event("2026-11-05T12:30:00", "Consegnato"),
+        event("2026-11-06T15:23:00", "Spedizione ritirata dall’Amazon Locker"),
+    ]
+    with caplog.at_level(logging.WARNING):
+        parcel = normalize_parcel(raw, include_history=True)
+    assert [entry["status"] for entry in parcel["history"]] == [
+        ParcelStatus.IN_TRANSIT,
+        ParcelStatus.IN_TRANSIT,
+        ParcelStatus.OUT_FOR_DELIVERY,
+        ParcelStatus.DELIVERED,
+        ParcelStatus.DELIVERED,
+    ]
+    assert parcel["delivered_at"] == raw["events"][4]["timestamp"]
+    assert caplog.text == ""
+
+
 def test_the_sender_is_the_seller():
     assert (
         normalize_parcel({**active_record(), "seller": "EXAMPLE EU"})["sender"]

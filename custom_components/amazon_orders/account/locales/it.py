@@ -7,16 +7,16 @@ LOCALE = Locale(
     # "Consegnato <day> <month>", "Rimborsato" and "Reso completo" (#106).
     status_confirmed={
         "consegnato": ParcelStatus.DELIVERED,
+        # Also "In arrivo oggi": says the day, not that it left the depot.
+        "in arrivo": ParcelStatus.IN_TRANSIT,
+        # "Ritirato 25 settembre": collected from an Amazon Locker.
+        "ritirato": ParcelStatus.DELIVERED,
         "rimborsato": SKIP,
         "reso completo": SKIP,
         "reso avviato": SKIP,
     },
     status_plausible={
         "arriverà": ParcelStatus.IN_TRANSIT,
-        # Also "In arrivo oggi": says the day, not that it left the depot.
-        "in arrivo": ParcelStatus.IN_TRANSIT,
-        # "Ritirato 25 settembre": collected from an Amazon Locker.
-        "ritirato": ParcelStatus.DELIVERED,
         "consegna prevista": ParcelStatus.IN_TRANSIT,
         "non ancora spedito": ParcelStatus.REGISTERED,
         "spedito": ParcelStatus.IN_TRANSIT,
@@ -53,6 +53,15 @@ LOCALE = Locale(
     ),
     yesterday=("ieri",),
     collected=("ritirato",),
+    events={
+        "il pacco ha lasciato la struttura del mittente": ParcelStatus.IN_TRANSIT,
+        "il pacco è arrivato presso la stazione di consegna finale": (
+            ParcelStatus.IN_TRANSIT
+        ),
+        "in consegna": ParcelStatus.OUT_FOR_DELIVERY,
+        "spedizione ritirata dall'amazon locker": ParcelStatus.DELIVERED,
+    },
+    delivered_events=("consegnato",),
     arrival=(r"in\s+arrivo\s+(?P<rel>oggi|domani)",),
     # "Consegna con Amazon", "Consegna con Poste Italiane" (#110).
     delivery_by=("Consegna da", "Consegna con"),

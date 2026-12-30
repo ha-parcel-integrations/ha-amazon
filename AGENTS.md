@@ -442,8 +442,9 @@ the structured state a response carries over anything meant for display.
   resolve) dates its timeline and predicted window in Home Assistant's zone:
   naive timestamps break the contract and were read as UTC.
 - **The timeline is in the account's language.** A locale's `events` holds only wording
-  a real account has shown (English, plus Dutch, German and French from the
-  Belgian, German and French storefronts) — unlike
+  a real account has shown (English, plus Dutch, German, French and Italian
+  from their storefronts); wording another maintained integration reads from
+  its users' accounts counts as shown (maintainer decision) — unlike
   the order-line status, it has no plausible tier, because a wrong guess here silently
   mis-states history. Messages are matched after stripping trailing `.`/`!`: Amazon
   ends some and not others. Status resolution is unaffected either way (the
