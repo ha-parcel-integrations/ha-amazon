@@ -13,6 +13,10 @@ LOCALE = Locale(
     },
     status_plausible={
         "arriverà": ParcelStatus.IN_TRANSIT,
+        # Also "In arrivo oggi": says the day, not that it left the depot.
+        "in arrivo": ParcelStatus.IN_TRANSIT,
+        # "Ritirato 25 settembre": collected from an Amazon Locker.
+        "ritirato": ParcelStatus.DELIVERED,
         "consegna prevista": ParcelStatus.IN_TRANSIT,
         "non ancora spedito": ParcelStatus.REGISTERED,
         "spedito": ParcelStatus.IN_TRANSIT,
@@ -48,6 +52,8 @@ LOCALE = Locale(
         "domenica",
     ),
     yesterday=("ieri",),
+    collected=("ritirato",),
+    arrival=(r"in\s+arrivo\s+(?P<rel>oggi|domani)",),
     # "Consegna con Amazon", "Consegna con Poste Italiane" (#110).
     delivery_by=("Consegna da", "Consegna con"),
     # The card header when Amazon names no courier.

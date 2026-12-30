@@ -992,6 +992,17 @@ def test_a_collected_dutch_order_line_is_a_delivered_pickup():
     assert parcel["pickup"] is True
 
 
+def test_a_collected_italian_order_line_is_a_delivered_pickup():
+    raw = untracked_record()
+    raw["page_state"] = {"shortStatus": "PICKED_UP"}
+    raw["order_status"] = "Ritirato 25 settembre"  # amazon.it, a locker
+    raw["delivered_on"] = "2026-09-25"
+    parcel = normalize_parcel(raw)
+    assert parcel["status"] is ParcelStatus.DELIVERED
+    assert parcel["pickup"] is True
+    assert parcel["delivered_at"].startswith("2026-09-25")
+
+
 def test_the_sender_is_the_seller():
     assert (
         normalize_parcel({**active_record(), "seller": "EXAMPLE EU"})["sender"]

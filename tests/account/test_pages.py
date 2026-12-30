@@ -1791,6 +1791,24 @@ def test_a_spanish_llega_manana_line_gives_tomorrow_as_a_whole_day(caplog):
     assert "cannot read" not in caplog.text
 
 
+@pytest.mark.parametrize(
+    "text,day",
+    [("In arrivo oggi", "2026-11-19"), ("In arrivo domani", "2026-11-20")],
+)
+def test_an_italian_in_arrivo_line_gives_a_whole_day(text, day):
+    parcel = _arrival_record(text)
+    assert parcel["planned_from"] == f"{day}T00:00:00+01:00"
+    assert parcel["planned_to"] == f"{day}T23:59:59+01:00"
+
+
+def test_an_italian_collected_line_gives_its_day():
+    tiles = parse_order_tiles(
+        orders_page(tile(ACTIVE_SHIPMENT, "Ritirato 25 ottobre", None)),
+        date(2026, 11, 19),
+    )
+    assert tiles[0].delivered_on == date(2026, 10, 25)
+
+
 def test_a_german_zustellung_weekday_line_gives_a_whole_day_window():
     # amazon.de, a Saturday: "Zustellung: Freitag" is the coming Friday.
     zone = ZoneInfo("Europe/Berlin")

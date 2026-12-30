@@ -93,6 +93,8 @@ def test_unknown_and_empty_text_classify_as_nothing():
         ("Storniert", SKIP),
         ("Cancelado", SKIP),
         ("In consegna oggi", ParcelStatus.OUT_FOR_DELIVERY),
+        ("In arrivo domani", ParcelStatus.IN_TRANSIT),
+        ("Ritirato 25 settembre", ParcelStatus.DELIVERED),
         ("Annullato", SKIP),
         ("Reso", SKIP),
         ("Levereras idag", ParcelStatus.OUT_FOR_DELIVERY),
