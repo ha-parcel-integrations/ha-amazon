@@ -411,14 +411,17 @@ class AmazonCoordinator(DataUpdateCoordinator[list[dict]]):
             barcode = parcel.get("barcode")
             if barcode not in photos:
                 continue
-            parcel["raw"] = {
-                **parcel["raw"],
-                "delivery_photo_entity_id": registry.async_get_entity_id(
-                    "image",
-                    DOMAIN,
-                    photo_unique_id(self.config_entry.entry_id, barcode),
-                ),
-            }
+            entity_id = registry.async_get_entity_id(
+                "image",
+                DOMAIN,
+                photo_unique_id(self.config_entry.entry_id, barcode),
+            )
+            parcel["raw"] = {**parcel["raw"], "delivery_photo_entity_id": entity_id}
+            if entity_id:
+                parcel["extra"] = {
+                    **parcel["extra"],
+                    "delivery_photo_entity_id": entity_id,
+                }
 
     def _device_id(self) -> str | None:
         """Resolve (and cache) this entry's device id for event payloads."""

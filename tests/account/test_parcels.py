@@ -466,6 +466,7 @@ CANONICAL_KEYS = [
     "dimensions",
     "history",
     "raw",
+    "extra",
 ]
 
 

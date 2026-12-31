@@ -1,8 +1,5 @@
 # API fields
 
-> The `extra` attribute is not in the integration yet. This list shows what it
-> will hold.
-
 Every field we know of in the carrier's tracking response, what the integration
 uses it for, and whether it is in a parcel's `extra` attribute.
 
@@ -12,8 +9,7 @@ not there. The other fields are left out because the parcel's own attributes
 already carry them, because they are personal or secret, or because they only
 matter to the carrier itself.
 
-A field the carrier adds later is left out too, and its name is logged once per
-restart so it can be given a place here. Missing a field? Open an issue and say
+Missing something you can see on the carrier's own pages? Open an issue and say
 what you want to use it for.
 
 A type is *not confirmed* until we have seen the field in a real response.
@@ -27,15 +23,15 @@ per shipment. The names below are the names in that record. Only
 
 | Field | Type | In `extra` as | Used by the integration for | Why |
 |---|---|---|---|---|
-| `domain` | string, such as `amazon.nl` | no | `url` | The shop site the order was read from |
+| `domain` | string, such as `amazon.nl` | `domain` | `url` | The shop site you ordered from |
 | `order_id` | string | `order_number` | – | Order number |
 | `shipment_id` | string | no | `barcode` | Personal: an identifier of the order |
 | `package_id` | string | no | `barcode` | Only tells the packages of one shipment apart |
 | `line_item_ids` | list of strings | no | – | Personal: identifiers of the order lines |
-| `barcode_source` | string: `tracking_id`, `shipment_key` | no | – | Tells whether the barcode is a real tracking code |
+| `barcode_source` | string: `tracking_id`, `shipment_key` | `barcode_source` | – | Whether the barcode is a real tracking code, or a stand-in while there is none |
 | `tracking_id` | string | no | `barcode` | Already in `barcode` |
 | `carrier_code` | string, such as `DHL_CONNECT` or `DRAGONFLY` | `carrier_code` | – | The code for who delivers the parcel |
-| `carrier_guessed` | boolean | no | – | Only tells that the carrier was guessed from the tracking code |
+| `carrier_guessed` | boolean | `carrier_guessed` | – | Whether the carrier was worked out from the tracking code instead of named on the page |
 | `carrier_header` | string, such as `Levering door Amazon` | no | – | The text the carrier code is read from |
 | `delivery_photo_entity_id` | string, an image entity id | `delivery_photo_entity_id` | – | The image entity that holds the delivery photo |
 | `order_status` | string, text in the account's language | no | `raw_status`, `status`, `pickup`, `delivered_at`, `planned_from`, `planned_to` | Already in `raw_status` |
@@ -92,7 +88,7 @@ for the live map and a map provider key. Empty without a tracking page.
 | `page_state.timeUntilPredictedDeliveryWindowEnd` | integer | no | – | A countdown whose unit and meaning are not settled |
 | `page_state.distanceFromDeliveryCutoffTime` | integer | no | – | No known use outside the carrier |
 | `page_state.isLexicalExceptionMessagePresent` | boolean | no | – | No known use outside the carrier |
-| `page_state.isMfn` | boolean | no | – | No known use outside the carrier |
+| `page_state.isMfn` | boolean | `is_mfn` | – | Whether the seller ships the order, not Amazon |
 | `page_state.isApp` | boolean | no | – | No known use outside the carrier |
 | `page_state.deviceType` | string, such as `mobile` | no | – | No known use outside the carrier |
 | `page_state.locale` | string, such as `nl_NL` | no | – | No known use outside the carrier |
@@ -111,7 +107,7 @@ An object: the delivery promise shown on the tracking page.
 
 | Field | Type | In `extra` as | Used by the integration for | Why |
 |---|---|---|---|---|
-| `page_state.promise.promiseMessage` | string, text in the account's language | no | `planned_from`, `planned_to` | Already in `planned_from` |
+| `page_state.promise.promiseMessage` | string, text in the account's language | `promise_message` | `planned_from`, `planned_to` | What the carrier says about the delivery, in words |
 | `page_state.promise.secondaryPromiseIdentifier` | string, such as `NONE` | no | – | No known use outside the carrier |
 | `page_state.promise.pdwHelpIconMessage` | string | no | – | No known use outside the carrier |
 

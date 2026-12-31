@@ -229,6 +229,18 @@ Standard HA removal applies: **Settings → Devices & Services → Amazon → �
 
 A delivered parcel moves from its per-parcel sensor to the delivered sensor automatically.
 
+### Parcel attributes
+
+Every parcel has the same attributes as in the other carrier integrations. Two of them hold what is particular to Amazon:
+
+| Attribute | Type | Description |
+|---|---|---|
+| `raw` | dict | The record the integration read from Amazon's pages. Will be removed in a later major version |
+| `extra` | dict | Other useful fields, such as the order number, what Amazon says about the delivery, where the parcel was left or the stops the driver has left; `{}` when there are none. An empty field is left out. [API fields](docs/api-fields.md) lists every field and what we do with it. Kept out of the recorder database |
+
+`raw` will be removed in a later major version, so move your dashboards and
+automations to `extra` ([announcement](https://github.com/orgs/ha-parcel-integrations/discussions/83)).
+
 Each parcel's `contents` shows the titles of its order lines; the `amazon_orders.update_contents` action replaces that with your own text for a tracking code (an empty text clears it); it also titles the calendar event and shows on the next-delivery sensor. With several accounts it goes to every account that lists the code; name one with the optional `config_entry_id` (needed for a code no account lists yet). Text set on a parcel that has no tracking id yet moves to its tracking id once Amazon shows one.
 
 ### Next expected update
@@ -259,11 +271,11 @@ Amazon writes the tracking timeline in the language of your account. English, Du
 
 When Amazon's own fleet delivers a parcel it usually takes a photo of where it left it. The integration shows that photo as an image entity, served by Home Assistant behind its own sign-in. Use it on a dashboard like any image entity, or in a notification.
 
-The entity exists and holds the photo by the time the `amazon_orders_parcel_delivered` event fires, and the event names it in `raw.delivery_photo_entity_id` (`null` when there is no photo), so an automation can use it right away:
+The entity exists and holds the photo by the time the `amazon_orders_parcel_delivered` event fires, and the event names it in `extra.delivery_photo_entity_id` (left out when there is no photo), so an automation can use it right away:
 
 ```yaml
 image: >-
-  {% set photo = trigger.event.data.raw.delivery_photo_entity_id %}
+  {% set photo = trigger.event.data.extra.get('delivery_photo_entity_id') %}
   {{ '/api/image_proxy/' ~ photo if photo else '' }}
 ```
 
@@ -278,18 +290,18 @@ Things to know:
 
 ## Stops away
 
-While Amazon's own fleet has a parcel on its way to you, the tracking page counts the driver's remaining stops. The parcel sensor carries that number as `raw.stops_away` (`0` when Amazon says your parcel is the driver's next stop, `null` when Amazon shows no count), for example for a notification when the driver is close:
+While Amazon's own fleet has a parcel on its way to you, the tracking page counts the driver's remaining stops. While the parcel is out for delivery, the parcel sensor carries that number as `extra.stops_away` (`1` when Amazon says your parcel is the driver's next stop, left out when Amazon shows no count), for example for a notification when the driver is close:
 
 ```yaml
 triggers:
   - trigger: template
     value_template: >-
-      {{ (state_attr('sensor.amazon_orders_parcel_<code>', 'raw') or {}).get('stops_away') in [0, 1, 2, 3] }}
+      {{ (state_attr('sensor.amazon_orders_parcel_<code>', 'extra') or {}).get('stops_away') in [1, 2, 3, 4] }}
 ```
 
 Things to know:
 
-- **It is as fresh as the last poll.** Out-for-delivery parcels are polled every 15 minutes, so a driver can pass a few stops in between. With [live driver tracking](#live-driver-tracking) on, the driver's tracker has a fresher count (`stops_remaining`, every minute), so the two can differ for a while.
+- **It is as fresh as the last poll.** Out-for-delivery parcels are polled every 15 minutes, so a driver can pass a few stops in between. With [live driver tracking](#live-driver-tracking) on, the driver's tracker has a fresher count (`stops_remaining`, Amazon's own number, every minute), so the two can differ.
 - **A change in the count fires no event**, only the sensor updates.
 - **Only the German, English and French wording is read so far** ("8 Stopps entfernt", "Du bist der nächste Halt", "8 stops away" on amazon.de, "5 livraisons avant la vôtre." on amazon.fr). Other wording is logged once as a warning, so it can be added.
 

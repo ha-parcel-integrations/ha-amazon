@@ -113,14 +113,15 @@ the structured state a response carries over anything meant for display.
   names none. A
   storefront paginating another way is read as one page. An old line
   whose wording or date can't be read keeps the walk going to the cap.
-- **`raw.stops_away` comes from the live map's callout** (confirmed on amazon.de by #24's reporter, 2026-11-09): text only, so it is
+- **`stops_away` comes from the live map's callout** (confirmed on amazon.de by #24's reporter, 2026-11-09): text only, so it is
   parsed from "N Stopps entfernt", "N stops away" (the English wording is
   plausible, not yet seen by our own users) or
   amazon.fr's "N livraisons avant la vôtre." (confirmed 2026-11-27; the
   singular is plausible), a trailing full stop allowed. The
   callout naming the parcel as the next stop reads as 0: "Du bist der nächste
   Halt" is confirmed on amazon.de (2026-11-23), the "Sie" and English forms are
-  plausible. Other wording warns once, masked. The rest of
+  plausible. `raw` keeps that 0; `extra` is one higher, so the next stop is 1 as
+  in every carrier, and only while `out_for_delivery`. Other wording warns once, masked. The rest of
   the live map's state is dropped from `page_state`: it holds the delivery
   address's coordinates. No event for a count change, and the account poll is not made
   faster for it (every poll loads several pages on the user's account).
@@ -418,8 +419,8 @@ the structured state a response carries over anything meant for display.
   signing in and shows the user's front door, while anything in `raw` reaches
   attributes and recorded event payloads. So the client keeps the link to itself
   (`delivery_photo_url()`), not in the record, and Home Assistant serves the bytes
-  behind its own authentication. `raw["delivery_photo_entity_id"]` is what an
-  automation gets instead. Only Amazon's own fleet renders the card. Parse it from
+  behind its own authentication. `delivery_photo_entity_id` (in `extra` and
+  `raw`, added by `_async_sync_photos`) is what an automation gets instead. Only Amazon's own fleet renders the card. Parse it from
   the lazy `data-src`, never `src` (a `data:` placeholder), and keep the
   `<noscript>` twin as the fallback anchor — it has no class, so it survives a
   class rename. Don't hardcode the bucket host: it is regional and only one
@@ -463,6 +464,25 @@ the structured state a response carries over anything meant for display.
   third-party credential rather than anything about the parcel, so it is
   dropped where the record is read instead of being carried into every
   parcel's attributes. Add nothing else to that set.
+- **`extra` is an allowlist** next to `raw`, which stays unchanged until a later
+  major version removes it. `account/extra_fields.py` places every field of the
+  shipment record, `page_state` included, in `EXTRA_FIELDS` or
+  `WITHHELD_FIELDS`. A field about the parcel or its delivery is published,
+  unless it is personal, a secret, only of use to the carrier, or already in a
+  contract field. Codes that open or sign in to something, links that open
+  without signing in and live coordinates never are. A field other carriers have
+  too gets the shared name; one only this carrier has keeps its own in
+  snake_case. Empty fields are left out. There is no unknown-field warning as in
+  the other carriers: `build_record` makes the record, so a new field in it is
+  ours to place (a test checks that), and little in `page_state` is about the parcel. The rules and the shared
+  names are in
+  [`EXTRA_FIELDS.md`](https://github.com/ha-parcel-integrations/.github/blob/main/EXTRA_FIELDS.md).
+- **Keep `docs/api-fields.md` current, in the same commit**, when Amazon's pages
+  give a field or value we did not know, a field moves between the two sets or
+  gets another name, the integration starts or stops using a field, or a real
+  response confirms a type. A test compares the field names, the `extra` names
+  and the headings. It does not notice a stale *Type*, *Used by* or *Why*, so
+  check those yourself.
 - **An order line may link straight to its tracking page** (amazon.fr does
   for in-flight lines): it is then read as the tracking page, one request
   instead of two. Only the tracking page's own path counts, never a sub-path
@@ -717,21 +737,21 @@ Local divergences from the suite's tiers:
 
 | File | Carrier-specific? |
 |---|---|
-| `account/` (the one source: `auth.py` sign-in, `client.py` request fan-out, `pages.py` response reading, `locales/` Amazon's wording per language, `parcels.py` status map + `normalize_parcel`, `coordinator.py`, `live.py` opt-in live map, `errors.py`) | **yes** |
+| `account/` (the one source: `auth.py` sign-in, `client.py` request fan-out, `pages.py` response reading, `extra_fields.py` published and withheld fields, `locales/` Amazon's wording per language, `parcels.py` status map + `normalize_parcel`, `coordinator.py`, `live.py` opt-in live map, `errors.py`) | **yes** |
 | `const.py` (domain, URLs, `ParcelStatus`, option keys) | partly (URLs) |
 | `config_flow.py` | partly (country picker and sign-in link) |
 | `sensor.py` / `button.py` / `calendar.py` / `device_trigger.py` | no |
 | `device_tracker.py` (the driver on the live map, only with live tracking on) | yes |
 | `handoff.py` (hand-off to carrier integrations: service calls, remembered codes in a per-entry `Store`, Repair issues; the carrier table is `HAND_OFF_CARRIERS` in `const.py`, the coordinator runs it in `_async_publish` and re-runs it on `EVENT_HOMEASSISTANT_STARTED`) | partly (the table) |
 | `device.py` (shared device-info helper) | no |
-| `diagnostics.py` | partly (`TO_REDACT`) |
+| `diagnostics.py` | partly (`TO_REDACT`, `TO_REDACT_EXTRA`) |
 
 `parcels.py` is deliberately free of I/O and HA objects so the per-carrier part
 stays unit-testable without Home Assistant. Config: `ConfigEntry.runtime_data`
 (typed, no `hass.data`), `PARALLEL_UPDATES = 0`, coordinator takes
 `config_entry=entry`. `aiohttp.ClientError` is not caught around the update (the coordinator wraps it). Entities: `has_entity_name` + `translation_key`,
 `icons.json`, translated units, `_attr_attribution`, `_unrecorded_attributes` on
-anything with a parcel list or `raw`. Over-redact diagnostics — they get pasted
+anything with a parcel list, `raw` or `extra`. Over-redact diagnostics — they get pasted
 into public issues.
 
 ## Next expected update diagnostic

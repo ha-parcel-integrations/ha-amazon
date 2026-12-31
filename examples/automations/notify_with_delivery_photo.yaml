@@ -27,5 +27,5 @@ actions:
       data:
         clickAction: "{{ trigger.event.data.url }}"
         image: >-
-          {% set photo = trigger.event.data.raw.delivery_photo_entity_id %}
+          {% set photo = trigger.event.data.extra.get('delivery_photo_entity_id') %}
           {{ '/api/image_proxy/' ~ photo if photo else '' }}

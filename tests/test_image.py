@@ -114,6 +114,7 @@ async def test_the_photo_is_there_when_the_delivered_event_fires(hass):
     def _on_delivered(event):
         # A callback runs as the event fires, not some time after.
         entity_id = event.data["raw"]["delivery_photo_entity_id"]
+        assert event.data["extra"]["delivery_photo_entity_id"] == entity_id
         seen.append(
             (
                 hass.states.get(entity_id) is not None,
@@ -124,6 +125,8 @@ async def test_the_photo_is_there_when_the_delivered_event_fires(hass):
     hass.bus.async_listen(DELIVERED_EVENT, _on_delivered)
     delivered = delivered_record(ACTIVE_CODE)
     delivered["shipment_id"] = delivered_record()["shipment_id"]
+    # As a record is read: the coordinator fills the entity id in.
+    delivered["delivery_photo_entity_id"] = None
     # The same barcode goes from out for delivery to delivered.
     client.async_get_parcels.return_value = [delivered]
     await coordinator.async_refresh()
@@ -164,6 +167,7 @@ async def test_an_event_without_a_photo_names_no_entity(hass):
     await hass.async_block_till_done()
 
     assert fired[0].data["raw"]["delivery_photo_entity_id"] is None
+    assert "delivery_photo_entity_id" not in fired[0].data["extra"]
 
 
 async def test_a_parcel_that_leaves_the_list_loses_its_entity(hass):

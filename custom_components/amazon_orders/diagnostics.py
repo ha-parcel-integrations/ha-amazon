@@ -48,6 +48,16 @@ TO_REDACT = {
     "delivery_photo_entity_id",
 }
 
+# Only inside ``extra``, which names them differently from ``raw``.
+TO_REDACT_EXTRA = {"order_number", "delivery_note"}
+
+
+def _redact_parcels(parcels: list[dict]) -> list[dict]:
+    return [
+        {**p, "extra": async_redact_data(p.get("extra", {}), TO_REDACT_EXTRA)}
+        for p in async_redact_data(parcels, TO_REDACT)
+    ]
+
 
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: AmazonConfigEntry
@@ -79,6 +89,6 @@ async def async_get_config_entry_diagnostics(
             "following": len(coordinator.live.barcodes) if coordinator.live else 0,
             "located": coordinator.live.located if coordinator.live else 0,
         },
-        "incoming": async_redact_data(coordinator.data or [], TO_REDACT),
-        "delivered": async_redact_data(coordinator.delivered or [], TO_REDACT),
+        "incoming": _redact_parcels(coordinator.data or []),
+        "delivered": _redact_parcels(coordinator.delivered or []),
     }
