@@ -160,6 +160,10 @@
     "carrier_not_set_up": {
       "title": "{carrier} não está configurado",
       "description": "As encomendas da Amazon entregues por {carrier} podem ser repassadas à integração {carrier}, que mostra mais que a Amazon, como a janela de entrega e o histórico completo. Até ser configurada, elas continuam listadas aqui. Veja [a página de {carrier}]({url}) para adicioná-la, ou desative o repasse nas opções da Amazon."
+    },
+    "raw_usage": {
+      "title": "Amazon: mude de raw para extra",
+      "description": "O atributo `raw` das encomendas da Amazon será removido em uma futura versão principal. Estas automações e scripts parecem usá-lo:\n\n{items}\n\nUse no lugar um atributo normal ou o novo atributo `extra`. Esta mensagem desaparece quando nenhum deles ler mais `raw`."
     }
   },
   "services": {

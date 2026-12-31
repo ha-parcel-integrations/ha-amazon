@@ -160,6 +160,10 @@
     "carrier_not_set_up": {
       "title": "{carrier} ist nicht eingerichtet",
       "description": "Amazon-Pakete, die {carrier} zustellt, können an die {carrier}-Integration weitergegeben werden, die mehr zeigt als Amazon, etwa das Zustellfenster und den vollständigen Verlauf. Bis sie eingerichtet ist, bleiben sie hier aufgelistet. Auf [der Seite zu {carrier}]({url}) steht, wie du sie hinzufügst, oder schalte das Weitergeben in den Amazon-Optionen aus."
+    },
+    "raw_usage": {
+      "title": "Amazon: von raw zu extra wechseln",
+      "description": "Das Attribut `raw` der Amazon-Pakete wird in einer späteren Hauptversion entfernt. Diese Automatisierungen und Skripte scheinen es zu verwenden:\n\n{items}\n\nNutze stattdessen ein normales Attribut oder das neue Attribut `extra`. Diese Meldung verschwindet, sobald keines davon mehr `raw` liest."
     }
   },
   "services": {

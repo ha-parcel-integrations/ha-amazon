@@ -19,6 +19,7 @@ from .account.errors import AmazonApiError, AmazonAuthError
 from .const import CONF_COUNTRY, CONF_REFRESH_TOKEN, DOMAIN, PLATFORMS
 from .contents import ContentsStore
 from .handoff import HandOff, async_clear_issues
+from .raw_usage import async_clear_raw_usage, async_watch_raw_usage
 from .services import async_setup_services, async_unload_services
 
 _LOGGER = logging.getLogger(__name__)
@@ -81,6 +82,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: AmazonConfigEntry) -> bo
         raise
 
     async_setup_services(hass)
+    async_watch_raw_usage(hass, entry, coordinator)
 
     if hass.state is not CoreState.running:
         # During startup a carrier may not have registered its services yet,
@@ -120,13 +122,14 @@ async def async_remove_entry(hass: HomeAssistant, entry: AmazonConfigEntry) -> N
     await HandOff(hass, entry.entry_id, entry.options).async_remove()
     await business_lines_store(hass, entry.entry_id).async_remove()
     await ContentsStore(hass, entry.entry_id).async_remove()
-    # The carrier issues are shared by every entry, so only the last one
+    # The repair issues are shared by every entry, so only the last one
     # removed takes them along.
     if not any(
         other.entry_id != entry.entry_id
         for other in hass.config_entries.async_entries(DOMAIN)
     ):
         async_clear_issues(hass)
+        async_clear_raw_usage(hass)
 
 
 async def _async_deregister(hass: HomeAssistant, entry: AmazonConfigEntry) -> None:

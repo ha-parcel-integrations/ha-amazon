@@ -160,6 +160,10 @@
     "carrier_not_set_up": {
       "title": "{carrier} är inte inställt",
       "description": "Amazon-paket som levereras av {carrier} kan lämnas över till integrationen för {carrier}, som visar mer än Amazon, till exempel leveransfönstret och hela historiken. Tills den är inställd finns de kvar här. Se [sidan för {carrier}]({url}) för att lägga till den, eller stäng av överlämningen i Amazons alternativ."
+    },
+    "raw_usage": {
+      "title": "Amazon: byt från raw till extra",
+      "description": "Attributet `raw` för Amazon-paket tas bort i en senare huvudversion. De här automationerna och skripten verkar läsa det:\n\n{items}\n\nAnvänd ett vanligt attribut eller det nya attributet `extra` i stället. Meddelandet försvinner när inget av dem läser `raw` längre."
     }
   },
   "services": {

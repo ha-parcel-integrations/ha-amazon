@@ -160,6 +160,10 @@
     "carrier_not_set_up": {
       "title": "{carrier} is not set up",
       "description": "Amazon parcels delivered by {carrier} can be handed to the {carrier} integration, which shows more than Amazon does, such as the delivery window and the full history. Until it is set up they stay listed here. See [the {carrier} page]({url}) to add it, or turn off handing off in the Amazon options."
+    },
+    "raw_usage": {
+      "title": "Amazon: move from raw to extra",
+      "description": "The `raw` attribute of Amazon parcels will be removed in a later major version. These automations and scripts seem to read it:\n\n{items}\n\nUse a normal attribute or the new `extra` attribute instead. This message disappears once none of them reads `raw` anymore."
     }
   },
   "services": {

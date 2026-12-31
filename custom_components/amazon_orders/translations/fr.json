@@ -160,6 +160,10 @@
     "carrier_not_set_up": {
       "title": "{carrier} n'est pas configuré",
       "description": "Les colis Amazon livrés par {carrier} peuvent être transmis à l'intégration {carrier}, qui affiche plus qu'Amazon, comme la plage de livraison et l'historique complet. Tant qu'elle n'est pas configurée, ils restent listés ici. Consultez [la page {carrier}]({url}) pour l'ajouter, ou désactivez la transmission dans les options Amazon."
+    },
+    "raw_usage": {
+      "title": "Amazon : passez de raw à extra",
+      "description": "L'attribut `raw` des colis Amazon sera supprimé dans une prochaine version majeure. Ces automatisations et scripts semblent l'utiliser :\n\n{items}\n\nUtilisez plutôt un attribut ordinaire ou le nouvel attribut `extra`. Ce message disparaît dès que plus aucun d'entre eux ne lit `raw`."
     }
   },
   "services": {

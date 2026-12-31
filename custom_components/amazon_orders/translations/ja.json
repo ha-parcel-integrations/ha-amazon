@@ -160,6 +160,10 @@
     "carrier_not_set_up": {
       "title": "{carrier} が設定されていません",
       "description": "{carrier} が配送する Amazon の荷物は、{carrier} の連携に引き渡せます。連携では配達時間帯や完全な履歴など、Amazon より詳しい情報が表示されます。設定されるまで、荷物はここに表示されたままです。追加方法は [{carrier} のページ]({url}) を参照するか、Amazon のオプションで引き渡しをオフにしてください。"
+    },
+    "raw_usage": {
+      "title": "Amazon: raw から extra へ移行してください",
+      "description": "Amazon の荷物の `raw` 属性は、今後のメジャーバージョンで削除されます。次のオートメーションとスクリプトがこの属性を読み取っているようです。\n\n{items}\n\n代わりに通常の属性か、新しい `extra` 属性を使用してください。いずれも `raw` を読み取らなくなると、このメッセージは消えます。"
     }
   },
   "services": {

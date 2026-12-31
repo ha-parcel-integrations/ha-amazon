@@ -160,6 +160,10 @@
     "carrier_not_set_up": {
       "title": "Níl {carrier} socraithe",
       "description": "Is féidir beartáin Amazon a sheachadann {carrier} a thabhairt don chomhtháthú {carrier}, a thaispeánann níos mó ná Amazon, mar an fhuinneog seachadta agus an stair iomlán. Go dtí go socrófar é, fanann siad liostaithe anseo. Féach [leathanach {carrier}]({url}) chun é a chur leis, nó cuir an tabhairt amach as i roghanna Amazon."
+    },
+    "raw_usage": {
+      "title": "Amazon: bog ó raw go extra",
+      "description": "Bainfear an tréith `raw` de bheartanna Amazon i mórleagan níos déanaí. Is cosúil go léann na huathoibrithe agus na scripteanna seo é:\n\n{items}\n\nBain úsáid as gnáth-thréith nó as an tréith nua `extra` ina ionad. Imeoidh an teachtaireacht seo nuair nach léifidh aon cheann acu `raw` a thuilleadh."
     }
   },
   "services": {

@@ -160,6 +160,10 @@
     "carrier_not_set_up": {
       "title": "{carrier} is niet ingesteld",
       "description": "Amazon-pakketten die door {carrier} worden bezorgd kunnen worden doorgegeven aan de {carrier}-integratie, die meer toont dan Amazon, zoals het bezorgvenster en de volledige geschiedenis. Tot die is ingesteld blijven ze hier staan. Zie [de pagina van {carrier}]({url}) om hem toe te voegen, of zet het doorgeven uit in de Amazon-opties."
+    },
+    "raw_usage": {
+      "title": "Amazon: stap over van raw naar extra",
+      "description": "Het attribuut `raw` van Amazon-pakketten verdwijnt in een latere hoofdversie. Deze automatiseringen en scripts lijken het te gebruiken:\n\n{items}\n\nGebruik in plaats daarvan een gewoon attribuut of het nieuwe attribuut `extra`. Deze melding verdwijnt zodra geen ervan `raw` nog gebruikt."
     }
   },
   "services": {

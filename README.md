@@ -240,6 +240,9 @@ Every parcel has the same attributes as in the other carrier integrations. Two o
 
 `raw` will be removed in a later major version, so move your dashboards and
 automations to `extra` ([announcement](https://github.com/orgs/ha-parcel-integrations/discussions/83)).
+Home Assistant shows a message under **Settings → System → Repairs** when an
+automation or script seems to read `raw`. It does not check dashboards, template
+sensors and custom cards.
 
 Each parcel's `contents` shows the titles of its order lines; the `amazon_orders.update_contents` action replaces that with your own text for a tracking code (an empty text clears it); it also titles the calendar event and shows on the next-delivery sensor. With several accounts it goes to every account that lists the code; name one with the optional `config_entry_id` (needed for a code no account lists yet). Text set on a parcel that has no tracking id yet moves to its tracking id once Amazon shows one.
 

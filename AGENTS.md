@@ -477,6 +477,11 @@ the structured state a response carries over anything meant for display.
   ours to place (a test checks that), and little in `page_state` is about the parcel. The rules and the shared
   names are in
   [`EXTRA_FIELDS.md`](https://github.com/ha-parcel-integrations/.github/blob/main/EXTRA_FIELDS.md).
+- **`raw_usage.py` is temporary**: a repair issue for automations and scripts
+  that seem to read `raw`. It searches their text, so it can miss one or name
+  one too many. It only runs once Home Assistant has started, and the issue is
+  cleared when the last entry is *removed*, not unloaded: deleting an issue also
+  forgets that the user ignored it. Remove it together with `raw`.
 - **Keep `docs/api-fields.md` current, in the same commit**, when Amazon's pages
   give a field or value we did not know, a field moves between the two sets or
   gets another name, the integration starts or stops using a field, or a real
@@ -745,6 +750,7 @@ Local divergences from the suite's tiers:
 | `handoff.py` (hand-off to carrier integrations: service calls, remembered codes in a per-entry `Store`, Repair issues; the carrier table is `HAND_OFF_CARRIERS` in `const.py`, the coordinator runs it in `_async_publish` and re-runs it on `EVENT_HOMEASSISTANT_STARTED`) | partly (the table) |
 | `device.py` (shared device-info helper) | no |
 | `diagnostics.py` | partly (`TO_REDACT`, `TO_REDACT_EXTRA`) |
+| `raw_usage.py` (repair issue for automations and scripts that read `raw`; goes with `raw`) | no |
 
 `parcels.py` is deliberately free of I/O and HA objects so the per-carrier part
 stays unit-testable without Home Assistant. Config: `ConfigEntry.runtime_data`
