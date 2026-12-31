@@ -120,8 +120,8 @@ the structured state a response carries over anything meant for display.
   singular is plausible), a trailing full stop allowed. The
   callout naming the parcel as the next stop reads as 0: "Du bist der nächste
   Halt" is confirmed on amazon.de (2026-11-23), the "Sie" and English forms are
-  plausible. `raw` keeps that 0; `extra` is one higher, so the next stop is 1 as
-  in every carrier, and only while `out_for_delivery`. Other wording warns once, masked. The rest of
+  plausible. `extra` counts the same way as every carrier: the other stops before
+  yours, only while `out_for_delivery`. Other wording warns once, masked. The rest of
   the live map's state is dropped from `page_state`: it holds the delivery
   address's coordinates. No event for a count change, and the account poll is not made
   faster for it (every poll loads several pages on the user's account).

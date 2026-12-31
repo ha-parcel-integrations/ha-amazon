@@ -529,10 +529,8 @@ def _contents(raw: dict) -> str | None:
 def _extra(raw: dict, status: ParcelStatus) -> dict:
     """Return the published fields of the shipment record."""
     extra = {name: value for name, value in build_extra(raw).items() if value != ""}
-    stops = extra.pop("stops_away", None)
-    if stops is not None and status is ParcelStatus.OUT_FOR_DELIVERY:
-        # ``extra`` counts the next stop as 1 for every carrier, Amazon as 0.
-        extra["stops_away"] = stops + 1
+    if status is not ParcelStatus.OUT_FOR_DELIVERY:
+        extra.pop("stops_away", None)
     return extra
 
 

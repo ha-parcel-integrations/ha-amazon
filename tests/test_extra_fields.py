@@ -71,7 +71,7 @@ def test_an_active_parcel():
         "barcode_source": "tracking_id",
         "carrier_code": "DRAGONFLY",
         "placed_on": "2026-10-01",
-        "stops_away": 5,
+        "stops_away": 4,
     }
 
 
@@ -107,10 +107,10 @@ def test_an_empty_record_has_an_empty_extra():
     assert normalize_parcel({})["extra"] == {}
 
 
-def test_the_next_stop_is_one_and_raw_keeps_zero():
+def test_the_next_stop_is_zero():
     parcel = normalize_parcel({**active_record(), "stops_away": 0})
 
-    assert parcel["extra"]["stops_away"] == 1
+    assert parcel["extra"]["stops_away"] == 0
     assert parcel["raw"]["stops_away"] == 0
 
 

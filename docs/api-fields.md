@@ -42,7 +42,7 @@ per shipment. The names below are the names in that record. Only
 | `milestone` | string: `ORDERED`, `SHIPPED`, `OUT_FOR_DELIVERY`, `DELIVERED` | no | `status`, `raw_status` | Already in `status` |
 | `delivery_window` | list of two ISO 8601 strings | no | `planned_from`, `planned_to` | Already in `planned_from` |
 | `promised_on` | not confirmed | no | `delivered_at`, `status`, `delivered` | Only filled for a shipment the carrier cannot follow |
-| `stops_away` | integer | `stops_away` | – | Stops the driver has left before this one, while the parcel is out for delivery |
+| `stops_away` | integer | `stops_away` | – | Other stops the driver makes before yours; 0 means you are next, while the parcel is out for delivery |
 | `items` | list of strings | no | `contents` | Already in `contents` |
 | `pop_path` | string | no | `url` | Personal: the path holds the order number |
 | `track_path` | string | no | `url` | Personal: the path holds the order number |

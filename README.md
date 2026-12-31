@@ -293,13 +293,13 @@ Things to know:
 
 ## Stops away
 
-While Amazon's own fleet has a parcel on its way to you, the tracking page counts the driver's remaining stops. While the parcel is out for delivery, the parcel sensor carries that number as `extra.stops_away` (`1` when Amazon says your parcel is the driver's next stop, left out when Amazon shows no count), for example for a notification when the driver is close:
+While Amazon's own fleet has a parcel on its way to you, the tracking page counts the driver's remaining stops. While the parcel is out for delivery, the parcel sensor carries that number as `extra.stops_away` (the other stops before yours, so `0` means you are next; left out when Amazon shows no count), for example for a notification when the driver is close:
 
 ```yaml
 triggers:
   - trigger: template
     value_template: >-
-      {{ (state_attr('sensor.amazon_orders_parcel_<code>', 'extra') or {}).get('stops_away') in [1, 2, 3, 4] }}
+      {{ (state_attr('sensor.amazon_orders_parcel_<code>', 'extra') or {}).get('stops_away') in [0, 1, 2, 3] }}
 ```
 
 Things to know:
