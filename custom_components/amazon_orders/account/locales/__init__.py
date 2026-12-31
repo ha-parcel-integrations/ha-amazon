@@ -76,6 +76,7 @@ UNNAMED_CARRIER_HEADERS = frozenset(
 ORDER_PLACED = _phrases([p for loc in _ALL for p in loc.order_placed])
 DELIVERY_BY = _phrases([p for loc in _ALL for p in loc.delivery_by])
 TRACKING_ID_LABEL = _phrases([p for loc in _ALL for p in loc.tracking_id_labels])
+TIME_RANGE = _phrases([p for loc in _ALL for p in loc.time_range])
 STOPS_AWAY = _phrases([p for loc in _ALL for p in loc.stops_away])
 NEXT_STOP = _phrases([p for loc in _ALL for p in loc.next_stop])
 

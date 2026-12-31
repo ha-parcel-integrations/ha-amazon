@@ -69,6 +69,8 @@ class Locale:
     # An order line starting with one of these (lower case) names its arrival;
     # one no arrival or window-day pattern reads warns once.
     arrival_leads: tuple[str, ...] = ()
+    # Words that join the two times of a window, next to a dash: "18h en 22h".
+    time_range: tuple[str, ...] = ()
     # Regular expressions (case-insensitive, matching the start of a timed
     # promise) whose ``rel`` group (today/tomorrow) or ``weekday`` group (the
     # next such day, today included) names the window's day.

@@ -32,6 +32,7 @@ from .locales import (
     SKIP,
     STATUS_PREFIXES,
     STOPS_AWAY,
+    TIME_RANGE,
     TODAY_WORDS,
     TOMORROW_WORDS,
     TRACKING_ID_LABEL,
@@ -161,7 +162,14 @@ _WINDOW_TIME = (
     r"\d{1,2}:\d{2}(?:\s*[AaPp][Mm])?|\d{1,2}\s*[AaPp][Mm]|\d{1,2}h(?:\d{2})?"
 )
 _DAY_WORD_RE = re.compile(r"[^\W\d_]+(?:'[^\W\d_]+)?")
-_WINDOW_RE = re.compile(rf"({_WINDOW_TIME})\s*[-–]\s*({_WINDOW_TIME})")
+_WINDOW_RE = re.compile(
+    rf"({_WINDOW_TIME})(?:\s*[-–]\s*|\s+{TIME_RANGE}\s+)({_WINDOW_TIME})"
+)
+# Anything that looks like a time of day, broader than what a window is read
+# from, so a range in an unknown shape can be reported.
+_ANY_TIME_RE = re.compile(
+    r"\b\d{1,2}(?:[:.h]\d{2}\b|\s*(?:h|uhr|am|pm)\b)", re.IGNORECASE
+)
 # A courier the page does not name: the Colissimo id shape, amazon.fr only.
 _LA_POSTE_ID_RE = re.compile(r"\d[A-Z]\d{11}")
 _LA_POSTE_STOREFRONTS = {"amazon.fr"}
@@ -1293,18 +1301,20 @@ def delivery_window(
     it names one (today, tomorrow, a weekday); without one the window is today's.
     """
     message = _promise_message(state)
-    match = _WINDOW_RE.search(message) if message else None
-    if zone is None or match is None:
+    if zone is None:
         return None
-    if overnight := _overnight(message, read_at, zone):
-        return overnight
-    today = read_at.astimezone(zone).date()
-    day = _named_day(message, today) or today
-    if window := _times_on(message, day, zone):
-        return window
+    if _WINDOW_RE.search(message):
+        if overnight := _overnight(message, read_at, zone):
+            return overnight
+        today = read_at.astimezone(zone).date()
+        day = _named_day(message, today) or today
+        if window := _times_on(message, day, zone):
+            return window
+    elif len(_ANY_TIME_RE.findall(message)) < 2:
+        return None
     warn_once(
         f"delivery-window={_mask(message)}",
-        f'Amazon announced the delivery window "{_mask(message)}" in a'
+        f'Amazon announced the delivery window "{message}" in a'
         " shape we could not read, so it is left out; please share it.",
     )
     return None
@@ -1328,6 +1338,24 @@ def _guess_carrier(domain: str, track: TrackInfo) -> str | None:
     return LA_POSTE_GUESS
 
 
+def _warn_unread_line(lead: OrderTile, track: TrackInfo | None) -> None:
+    """Report an order line that gave neither an order date nor a status.
+
+    The tracking page still gives the parcel a status, so nothing else would
+    show it. The line itself holds the product title and is never logged.
+    """
+    if track is None or lead.placed_on or lead.status_text:
+        return
+    promise = _promise_message(track.state)
+    warn_once(
+        f"unread-line={_mask(promise)}",
+        "An Amazon order line gave no order date and no status we could read,"
+        " so its whole text is shown as the item name; please share the line"
+        " without the product name."
+        + (f' The tracking page says "{promise}".' if promise else ""),
+    )
+
+
 def build_record(
     domain: str,
     tiles: list[OrderTile],
@@ -1344,6 +1372,7 @@ def build_record(
     the shipment's status text.
     """
     lead = tiles[0]
+    _warn_unread_line(lead, track)
     tracking_id = track.tracking_id if track else None
     # The order line's page shows the address too, for a shipment whose
     # tracking page is missing or shows none.

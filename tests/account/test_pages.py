@@ -994,6 +994,28 @@ def test_spanish_line_is_split_on_its_placed_date(caplog):
     assert caplog.text == ""
 
 
+def test_dutch_rescheduled_line_is_split_on_its_placed_date(caplog):
+    title = "Luchtfilter 3400 - HEPA | 12 maanden, 2-in-1 bevochtiger (FY3400/30)"
+    (parsed,) = parse_order_tiles(
+        orders_page(
+            tile(
+                ACTIVE_SHIPMENT,
+                "Bezorging nu op maandag tussen 18h - 22h",
+                "Levering verzet",
+                placed_anchor="Bestelling geplaatst",
+                placed="30 december 2026",
+                title=title,
+            )
+        ),
+        date(2026, 12, 31),
+    )
+    assert parsed.title == title
+    assert parsed.placed_on == date(2026, 12, 30)
+    assert parsed.status_text == "Bezorging nu op maandag tussen 18h - 22h"
+    assert parsed.status_note == "Levering verzet"
+    assert caplog.text == ""
+
+
 def test_english_placed_anchor_still_splits_the_title():
     (parsed,) = parse_order_tiles(
         orders_page(tile(ACTIVE_SHIPMENT, "Arriving today", None, title=FR_TITLE)),
@@ -1258,6 +1280,10 @@ def test_delivery_window_written_in_hours():
             ("2026-10-24T08:00:00+02:00", "2026-10-24T12:00:00+02:00"),
         ),
         (
+            "Bezorging op woensdag tussen 18h en 22h",
+            ("2026-10-28T18:00:00+01:00", "2026-10-28T22:00:00+01:00"),
+        ),
+        (
             "Bezorging morgen tussen 17h - 19h",
             ("2026-10-25T17:00:00+01:00", "2026-10-25T19:00:00+01:00"),
         ),
@@ -1321,6 +1347,34 @@ def test_an_unreadable_window_is_left_out_and_reported_once(message, caplog):
     assert delivery_window(state, READ_AT) is None
     assert delivery_window(state, READ_AT) is None
     assert caplog.text.count("delivery window") == 1
+
+
+def test_a_time_range_in_an_unknown_shape_is_reported_once(caplog):
+    for message in ("Entre 18h xx 22h", "Entre 17h xx 21h"):
+        state = {"timezone": "Europe/Berlin", "promise": {"promiseMessage": message}}
+        assert delivery_window(state, READ_AT) is None
+    assert caplog.text.count("in a shape we could not read") == 1
+    assert '"Entre 18h xx 22h"' in caplog.text
+
+
+def test_an_unread_order_line_is_reported_without_its_title(caplog):
+    (lead,) = parse_order_tiles(
+        orders_page(
+            tile(
+                ACTIVE_SHIPMENT, "Nieznane 5", None, placed_anchor="Nowe", title="Lamp"
+            )
+        ),
+        TODAY,
+    )
+    assert lead.status_text == ""
+    assert build_record(COUNTRY, [lead], None, None)["order_status"] is None
+    assert caplog.text == ""
+    page = track_page(milestone="SHIPPED")
+    info = parse_track_page(page, TODAY)
+    build_record(COUNTRY, [lead], track_path(ACTIVE_SHIPMENT), info)
+    build_record(COUNTRY, [lead], track_path(ACTIVE_SHIPMENT), info)
+    assert caplog.text.count("gave no order date and no status") == 1
+    assert "Lamp" not in caplog.text
 
 
 def test_record_carries_the_window_when_read_with_a_time():

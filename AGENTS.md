@@ -337,13 +337,15 @@ the structured state a response carries over anything meant for display.
   announced window. So a day word a
   language has no word for (`upcoming_weekdays`, `tomorrow`) is silently read
   as today: add the word. The fr, es, it, pl and sv weekdays and the fr, it,
-  pl, sv "tomorrow" are plain vocabulary, not yet seen on a real Amazon line. Times that cannot be read (a reversed window) warn once.
+  pl, sv "tomorrow" are plain vocabulary, not yet seen on a real Amazon line. Times that cannot be read (a reversed window,
+  or two times joined in an unknown way) warn once with the promise text, digits unmasked (maintainer decision).
   Never on a delivered parcel. amazon.de's
   promise reads "Zustellung heute 17h - 19h" (#24), so the `17h`/`17h30` shape
   is read too, as are bare 12-hour hours (`3 pm - 6 pm`, #39), and amazon.fr's
   "Arrive aujourd’hui 13:15 - 17:15" (#77). Day words: `Ankunft`/`Zustellung` +
   `heute`/`morgen`/a weekday, `[Now] arriving` + `today`/`tomorrow`, amazon.fr's
   `Arrive aujourd’hui`, or amazon.nl's
+  `Bezorging op <weekday>` (times joined by `en`: `tussen 18h en 22h`),
   rescheduled `Bezorging nu op <weekday>` and `Bezorging` + `vandaag`/`morgen`, in the page's zone.
   Fallback: an order line naming only a day (`Arriving tomorrow`, `today`,
   `Arriving Oct 27`, `Oct 27-29`, `Oct 30-Nov 2`, day first as amazon.de
@@ -392,8 +394,11 @@ the structured state a response carries over anything meant for display.
   by design: the day it is first seen stands in.
 - **An order line is split on its own "order placed" anchor** (English,
   French, German, and amazon.es's `Pedido realizado 18 de diciembre de 2026`,
-  #119, whose "de" the placed-date pattern allows), else by looking for the first comma-separated segment
-  that opens with a known status wording. amazon.de's
+  #119, whose "de" the placed-date pattern allows, and amazon.nl's
+  `Bestelling geplaatst 30 december 2026`), else by looking for the first comma-separated segment
+  that opens with a known status wording. A line that gives neither an order
+  date nor a status warns once when its tracking page was read (that page's
+  status otherwise hides the miss), without the line: it holds the title. amazon.de's
   "Bestellung aufgegeben [am] 2. November 2026, Zustellung: Dienstag" (#27)
   needed the German anchor *and* a plain `zustellung` prefix: without both the
   status segment came out empty, so the parcel resolved to `unknown` and was

@@ -14,6 +14,9 @@ LOCALE = Locale(
         "wordt bezorgd op woensdag": ParcelStatus.IN_TRANSIT,
         "wordt bezorgd op donderdag": ParcelStatus.IN_TRANSIT,
         "wordt bezorgd tussen": ParcelStatus.IN_TRANSIT,
+        # A rescheduled delivery: "Bezorging nu op maandag tussen 18h - 22h".
+        "bezorging nu op": ParcelStatus.IN_TRANSIT,
+        "bezorging op": ParcelStatus.IN_TRANSIT,
         "retourzending gestart": SKIP,
         "retourzending voltooid": SKIP,
     },
@@ -64,6 +67,7 @@ LOCALE = Locale(
         "zaterdag",
         "zondag",
     ),
+    order_placed=("Bestelling geplaatst",),
     collected=("opgehaald",),
     delivery_by=("Bezorging door", "Levering door"),
     unnamed_carrier_headers=("bezorginfo",),
@@ -89,6 +93,8 @@ LOCALE = Locale(
         r"wordt\s+bezorgd\s+tussen\s+(?P<d1>\d{1,2})\s+(?P<m1>[^\W\d_]+)\s+en\s+"
         r"(?P<d2>\d{1,2})\s+(?P<m2>[^\W\d_]+)",
     ),
+    # "Bezorging op woensdag tussen 18h en 22h".
+    time_range=("en",),
     window_day=(
         # "Bezorging nu op vrijdag tussen 17h - 19h": a rescheduled delivery,
         # sent without a countdown.
