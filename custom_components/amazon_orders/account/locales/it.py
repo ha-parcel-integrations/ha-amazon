@@ -63,6 +63,7 @@ LOCALE = Locale(
     },
     delivered_events=("consegnato",),
     arrival=(r"in\s+arrivo\s+(?P<rel>oggi|domani)",),
+    order_placed=("Ordine effettuato il:",),
     # "Consegna con Amazon", "Consegna con Poste Italiane" (#110).
     delivery_by=("Consegna da", "Consegna con"),
     # The card header when Amazon names no courier.
