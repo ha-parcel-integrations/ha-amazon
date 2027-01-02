@@ -251,7 +251,7 @@ the structured state a response carries over anything meant for display.
   again in that run (`client._digital`); a restored record with that seller
   is dropped too. Only sellers a real order has shown. The vocabulary has a
   confirmed table (English, plus the Dutch seen on amazon.com.be and amazon.nl, including the
-  `retourzending gestart`/`voltooid` return lines, #94, the French
+  `retourzending gestart`/`voltooid` return lines, #94, and `geannuleerd`, #129, the French
   seen on amazon.fr, the German delivered wording a reporter confirmed on
   amazon.de, amazon.de's `erwartet` (#88, #96) and `erstattet`, a refunded order (#99), its `vorbestellt`, a pre-order and so `registered` (#111), and amazon.es's `llega`/`llegará`, which are `in_transit` like
   `arriving` because they show before the parcel leaves the depot, and

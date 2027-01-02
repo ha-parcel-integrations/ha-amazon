@@ -42,6 +42,7 @@ from custom_components.amazon_orders.const import ParcelStatus
         ("Deine digitale Bestellung ist bereit", SKIP),
         ("Retourzending gestart", SKIP),
         ("Retourzending voltooid", SKIP),
+        ("Geannuleerd", SKIP),
         ("Livré : 7 octobre", ParcelStatus.DELIVERED),
         ("Livré aujourd'hui", ParcelStatus.DELIVERED),
         (
@@ -91,7 +92,6 @@ def test_unknown_and_empty_text_classify_as_nothing():
         ("Wordt bezorgd donderdag", ParcelStatus.IN_TRANSIT),
         ("Wordt bezorgd op vrijdag", ParcelStatus.IN_TRANSIT),
         ("Wordt donderdag bezorgd", ParcelStatus.IN_TRANSIT),
-        ("Geannuleerd", SKIP),
         ("Pas encore expédié", ParcelStatus.REGISTERED),
         ("Noch nicht versandt", ParcelStatus.REGISTERED),
         ("Storniert", SKIP),

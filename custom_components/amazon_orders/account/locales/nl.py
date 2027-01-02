@@ -19,6 +19,8 @@ LOCALE = Locale(
         "bezorging op": ParcelStatus.IN_TRANSIT,
         "retourzending gestart": SKIP,
         "retourzending voltooid": SKIP,
+        # #129: a cancelled order.
+        "geannuleerd": SKIP,
     },
     status_plausible={
         "verwacht": ParcelStatus.IN_TRANSIT,
@@ -38,7 +40,6 @@ LOCALE = Locale(
         "wordt zondag bezorgd": ParcelStatus.IN_TRANSIT,
         "nog niet verzonden": ParcelStatus.REGISTERED,
         "verzonden": ParcelStatus.IN_TRANSIT,
-        "geannuleerd": SKIP,
         "retour": SKIP,
         "terugbetaald": SKIP,
     },
