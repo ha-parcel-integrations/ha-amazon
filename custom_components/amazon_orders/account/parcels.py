@@ -103,6 +103,8 @@ _CARRIER_NAMES = {
     "chukou1": "Chukou1",
     # amazon.se (#126): named only, its integration cannot look up this id.
     "airmee": "Airmee",
+    # amazon.co.uk (#85): the header's "Royal Mail", read up to its first word.
+    "royal": "Royal Mail",
 }
 
 # Status texts we have already warned about, so each unmapped one is logged

@@ -11,6 +11,7 @@ import pytest
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.amazon_orders.account.pages import header_carrier_code
 from custom_components.amazon_orders.account.parcels import (
     apply_delivered_filter,
     build_history,
@@ -660,6 +661,8 @@ def test_carrier_names(caplog):
     assert normalize_parcel(raw)["carrier"] == "Chukou1"
     raw["carrier_code"] = "Airmee"
     assert normalize_parcel(raw)["carrier"] == "Airmee"
+    raw["carrier_code"] = header_carrier_code("Delivery By Royal Mail")
+    assert normalize_parcel(raw)["carrier"] == "Royal Mail"
     assert "carrier_code=" not in caplog.text
     raw["carrier_code"] = "SOME_NEW_CARRIER"
     assert normalize_parcel(raw)["carrier"] == "Some New Carrier"

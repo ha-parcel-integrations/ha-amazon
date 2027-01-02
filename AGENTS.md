@@ -623,6 +623,10 @@ which exposes more (delivery window, pickup point, full history).
   parcel up by the token in its tracking link, while Amazon gives Airmee's
   shipment id. Its `track_parcel` accepts any code, so a hand-off would hide
   the parcel here and leave it not found there.
+- **Royal Mail is named, never handed off** (#85, amazon.co.uk): looking a code
+  up at Royal Mail sits behind a captcha, so no integration can take one. Its
+  code is `Royal`, the first word of the header "Delivery By Royal Mail"; it is
+  named as such, without an alias, so stored records read right too.
 - **`Equick -> equick`** (#89, amazon.de, maintainer decision): handed off
   before a real Amazon parcel has shown that its tracking id is the code
   Equick knows. If Equick keeps reading such a code as not found, that is the

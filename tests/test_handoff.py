@@ -178,6 +178,12 @@ async def test_an_airmee_parcel_stays_listed_here(hass):
     assert _incoming(hass) == "1"
 
 
+async def test_a_royal_mail_parcel_stays_listed_here(hass):
+    # #85: no integration can look a Royal Mail code up.
+    await _setup(hass, [_record("XX000000000GB", "Royal")])
+    assert _incoming(hass) == "1"
+
+
 async def test_a_yunexpress_parcel_goes_to_yunexpress(hass):
     # #29: amazon.ca names YunExpress as the carrier.
     yun = _register(hass, "yunexpress", "track_parcel")
