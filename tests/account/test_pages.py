@@ -1863,6 +1863,25 @@ def test_an_italian_collected_line_gives_its_day():
     assert tiles[0].delivered_on == date(2026, 10, 25)
 
 
+def test_an_italian_order_date_stays_out_of_the_title():
+    # amazon.it: "<title>, Ordine effettuato il: <day> <month> <year>, <status>".
+    [line] = parse_order_tiles(
+        orders_page(
+            tile(
+                ACTIVE_SHIPMENT,
+                "In arrivo domani",
+                None,
+                placed="2 ottobre 2026",
+                placed_anchor="Ordine effettuato il:",
+            )
+        ),
+        TODAY,
+    )
+    assert line.title == "Example Widget, Blue"
+    assert line.placed_on == date(2026, 10, 2)
+    assert line.status_text == "In arrivo domani"
+
+
 def test_a_german_zustellung_weekday_line_gives_a_whole_day_window():
     # amazon.de, a Saturday: "Zustellung: Freitag" is the coming Friday.
     zone = ZoneInfo("Europe/Berlin")
